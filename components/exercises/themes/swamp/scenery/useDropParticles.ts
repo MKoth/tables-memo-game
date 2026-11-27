@@ -50,7 +50,6 @@ export function useDropParticles(config: DropParticleConfig) {
     })),
   );
   const nextSpawnRef = useRef(makeMutable(0));
-  const writeIdxRef = useRef(makeMutable(0));
 
   const dropFlat = useRef(makeMutable<number[]>(Array(MAX_UNIFORM_DROPS * STRIDE).fill(0))).current;
   const waveCenters = useRef(makeMutable<number[]>(Array(MAX_WAVES * 2).fill(0))).current;
@@ -100,14 +99,17 @@ export function useDropParticles(config: DropParticleConfig) {
       nextSpawn += SPAWN_INTERVAL_MS;
     }
 
-    let dropIdx = 0;
     let waveIdx = 0;
 
     for (let i = 0; i < MAX_UNIFORM_DROPS; i++) {
       const s = slots[i]!;
       const ageMs = now - s.birthTime;
+      const base = i * STRIDE;
 
       if (ageMs < 0 || ageMs >= DROP_TOTAL_LIFECYCLE_MS) {
+        d[base] = 0; d[base + 1] = 0; d[base + 2] = 0;
+        d[base + 3] = 0; d[base + 4] = 0; d[base + 5] = 0;
+        d[base + 6] = 0;
         continue;
       }
 
@@ -121,6 +123,9 @@ export function useDropParticles(config: DropParticleConfig) {
           wW[waveIdx] = DROP_WAVE_WIDTH;
           waveIdx++;
         }
+        d[base] = 0; d[base + 1] = 0; d[base + 2] = 0;
+        d[base + 3] = 0; d[base + 4] = 0; d[base + 5] = 0;
+        d[base + 6] = 0;
         continue;
       }
 
@@ -137,7 +142,6 @@ export function useDropParticles(config: DropParticleConfig) {
       }
       opacity = Math.max(0, Math.min(1, opacity));
 
-      const base = dropIdx * STRIDE;
       d[base] = x;
       d[base + 1] = y;
       d[base + 2] = size;
@@ -145,14 +149,6 @@ export function useDropParticles(config: DropParticleConfig) {
       d[base + 4] = opacity;
       d[base + 5] = s.variant;
       d[base + 6] = ageMs;
-      dropIdx++;
-    }
-
-    for (let i = dropIdx; i < MAX_UNIFORM_DROPS; i++) {
-      const base = i * STRIDE;
-      d[base] = 0; d[base + 1] = 0; d[base + 2] = 0;
-      d[base + 3] = 0; d[base + 4] = 0; d[base + 5] = 0;
-      d[base + 6] = 0;
     }
 
     for (let i = waveIdx; i < MAX_WAVES; i++) {
@@ -161,7 +157,6 @@ export function useDropParticles(config: DropParticleConfig) {
     }
 
     waveCount.value = waveIdx;
-    writeIdxRef.current.value = dropIdx;
     nextSpawnRef.current.value = nextSpawn;
     dropFlat.value = dropFlat.value.slice();
   });

@@ -95,3 +95,7 @@ To learn more about React Native, take a look at the following resources:
 - [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
 - [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
 - [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+
+## Open the iOS project in Xcode
+
+Run `xed -b ios` to ask Xcode to open the `ios` directory without bringing Xcode to the foreground. This is useful for building or running the app in Xcode if `npm run ios` fails. The command opens Xcode; it does not build or run the app by itself.
