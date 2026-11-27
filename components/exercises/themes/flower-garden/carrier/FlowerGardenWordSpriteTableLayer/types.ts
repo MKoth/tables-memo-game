@@ -1,4 +1,6 @@
 import type { RefObject } from 'react';
+import type { ReactNode } from 'react';
+import type { CellRoseBudProps } from './components/CellRoseBud';
 import type { TableData } from '../../../../../../data/tableData';
 
 export type FlowerWordSpriteSoundKind = 'success' | 'error' | 'primary';
@@ -44,4 +46,6 @@ export type FlowerWordSpriteTableLayerInnerProps = {
   highlightedCellIndex: number;
   extraRevealedBodyIndices?: ReadonlySet<number> | readonly number[];
   controllerRef?: RefObject<FlowerWordSpriteTableLayerController | null>;
+  renderCellBackground?: (props: CellRoseBudProps) => ReactNode;
+  renderCell?: (props: CellRoseBudProps) => ReactNode;
 };

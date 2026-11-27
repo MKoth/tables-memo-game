@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { getTableBodyWords, spanishPresentTable2Plural } from '../../../../data/tableData';
+import { spanishPresentTable2Plural } from '../../../../data/tableData';
 import { SwampThemeScenery } from './scenery';
 import {
   ExerciseClockProvider,
@@ -8,17 +8,16 @@ import {
   TABLE_EXERCISE_STORE_CONFIG,
   useExerciseStore,
 } from '../../core';
-import { useSwampThemeAssetsContext } from './core/providers/SwampThemeAssetsProvider';
 import { ExerciseShell } from '../../shared';
 import { ExerciseCornerControls } from '../../ui';
+import { SwampLilyWordSpriteTableLayer } from './carrier/SwampLilyWordSpriteTableLayer';
 
 const WORD_SPRITE_LAYER_Z = 5;
 const ALGAE_LAYER_REMOUNT_DELAY_MS = 0;
 
 function SwampThemeExerciseContent() {
   const table = spanishPresentTable2Plural;
-  const words = useMemo(() => getTableBodyWords(table), [table]);
-  const tutorialStep = useExerciseStore((state) => state.tutorialStep);
+  const tutorialStep = useExerciseStore(state => state.tutorialStep);
   const tutorialActive = tutorialStep !== 'idle';
   const [algaeLayerGeneration, setAlgaeLayerGeneration] = useState(0);
 
@@ -36,7 +35,12 @@ function SwampThemeExerciseContent() {
       <ExerciseClockProvider>
         <View style={styles.container}>
           <SwampThemeScenery algaeLayerGeneration={algaeLayerGeneration} />
-          <View style={styles.wordSpriteLayer} pointerEvents="box-none" />
+          <View style={styles.wordSpriteLayer} pointerEvents="box-none">
+            <SwampLilyWordSpriteTableLayer
+              table={table}
+              interactive={!tutorialActive}
+            />
+          </View>
           <ExerciseCornerControls />
         </View>
       </ExerciseClockProvider>

@@ -6,13 +6,8 @@ import type { SwampThemeImages } from '../core/assets/swampThemeAssets';
 import { SwampThemeFloorCanvas } from './seafloor/SwampThemeFloorCanvas';
 import { useScatterConfigs } from './scatter/useScatterConfigs';
 import { AlgaeScatterLayer, StoneScatterLayer } from './shaderInstances';
-import {
-  ALGAE_SCATTER_PARAMS,
-  STONE_SCATTER_PARAMS,
-} from './params';
-import { useDropParticles } from './useDropParticles';
-import { DropLayer } from './DropLayer';
-
+import { ALGAE_SCATTER_PARAMS, STONE_SCATTER_PARAMS } from './params';
+import type { useDropParticles } from './useDropParticles';
 
 const LOADING_DIM_OVERLAY = 'rgba(20, 30, 15, 0.28)';
 
@@ -20,10 +15,10 @@ type SwampThemeSceneryBackgroundProps = {
   seafloorImage: SkImage;
   stoneImages: SwampThemeImages['stones'] | null;
   algaeImages: SwampThemeImages['algae'] | null;
-  dropImages: SwampThemeImages['drops'] | null;
   width: number;
   height: number;
   clock: SharedValue<number>;
+  particles: ReturnType<typeof useDropParticles>;
   dimOverlay?: boolean;
   algaeLayerGeneration?: number;
 };
@@ -79,33 +74,37 @@ function SwampDecorScatter({
 
   return (
     <>
-      {showStones && <StoneScatterLayer
-        configs={stoneConfigs}
-        images={stoneImagesArray}
-        screenWidth={width}
-        screenHeight={height}
-        clock={clock}
-        waveCenters={waveCenters}
-        waveRadii={waveRadii}
-        waveStrengths={waveStrengths}
-        waveWidths={waveWidths}
-        waveCount={waveCount}
-        waveDecay={waveDecay}
-      />}
-      {showAlgae && <AlgaeScatterLayer
-        key={algaeLayerGeneration}
-        configs={algaeConfigs}
-        images={algaeImagesArray}
-        screenWidth={width}
-        screenHeight={height}
-        clock={clock}
-        waveCenters={waveCenters}
-        waveRadii={waveRadii}
-        waveStrengths={waveStrengths}
-        waveWidths={waveWidths}
-        waveCount={waveCount}
-        waveDecay={waveDecay}
-      />}
+      {showStones && (
+        <StoneScatterLayer
+          configs={stoneConfigs}
+          images={stoneImagesArray}
+          screenWidth={width}
+          screenHeight={height}
+          clock={clock}
+          waveCenters={waveCenters}
+          waveRadii={waveRadii}
+          waveStrengths={waveStrengths}
+          waveWidths={waveWidths}
+          waveCount={waveCount}
+          waveDecay={waveDecay}
+        />
+      )}
+      {showAlgae && (
+        <AlgaeScatterLayer
+          key={algaeLayerGeneration}
+          configs={algaeConfigs}
+          images={algaeImagesArray}
+          screenWidth={width}
+          screenHeight={height}
+          clock={clock}
+          waveCenters={waveCenters}
+          waveRadii={waveRadii}
+          waveStrengths={waveStrengths}
+          waveWidths={waveWidths}
+          waveCount={waveCount}
+          waveDecay={waveDecay}
+        />
+      )}
     </>
   );
 }
@@ -114,23 +113,15 @@ export function SwampThemeSceneryBackground({
   seafloorImage,
   stoneImages,
   algaeImages,
-  dropImages,
   width,
   height,
   clock,
+  particles,
   dimOverlay = false,
   algaeLayerGeneration,
 }: SwampThemeSceneryBackgroundProps) {
   const showStones = stoneImages != null;
   const showAlgae = algaeImages != null;
-
-  const { dropFlat, waveCenters, waveRadii, waveStrengths, waveWidths, waveCount, waveDecay } = useDropParticles({
-    screenBounds: { width, height },
-    clock,
-  });
-
-  const showDrops = dropImages != null && Object.keys(dropImages).length > 0;
-  const dropImagesArray = showDrops ? Object.values(dropImages!) : [];
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -139,40 +130,33 @@ export function SwampThemeSceneryBackground({
         width={width}
         height={height}
         clock={clock}
-        waveCenters={waveCenters}
-        waveRadii={waveRadii}
-        waveStrengths={waveStrengths}
-        waveWidths={waveWidths}
-        waveCount={waveCount}
-        waveDecay={waveDecay}
+        waveCenters={particles.waveCenters}
+        waveRadii={particles.waveRadii}
+        waveStrengths={particles.waveStrengths}
+        waveWidths={particles.waveWidths}
+        waveCount={particles.waveCount}
+        waveDecay={particles.waveDecay}
       />
-      {(showStones || showAlgae) && stoneImages != null && algaeImages != null && (
-        <SwampDecorScatter
-          stoneImages={stoneImages}
-          algaeImages={algaeImages}
-          width={width}
-          height={height}
-          clock={clock}
-          waveCenters={waveCenters}
-          waveRadii={waveRadii}
-          waveStrengths={waveStrengths}
-          waveWidths={waveWidths}
-          waveCount={waveCount}
-          waveDecay={waveDecay}
-          showStones={showStones}
-          showAlgae={showAlgae}
-          algaeLayerGeneration={algaeLayerGeneration}
-        />
-      )}
-      {showDrops && (
-        <DropLayer
-          dropImages={dropImagesArray}
-          width={width}
-          height={height}
-          clock={clock}
-          dropFlat={dropFlat}
-        />
-      )}
+      {(showStones || showAlgae) &&
+        stoneImages != null &&
+        algaeImages != null && (
+          <SwampDecorScatter
+            stoneImages={stoneImages}
+            algaeImages={algaeImages}
+            width={width}
+            height={height}
+            clock={clock}
+            waveCenters={particles.waveCenters}
+            waveRadii={particles.waveRadii}
+            waveStrengths={particles.waveStrengths}
+            waveWidths={particles.waveWidths}
+            waveCount={particles.waveCount}
+            waveDecay={particles.waveDecay}
+            showStones={showStones}
+            showAlgae={showAlgae}
+            algaeLayerGeneration={algaeLayerGeneration}
+          />
+        )}
       {dimOverlay && (
         <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
           <Fill color={LOADING_DIM_OVERLAY} />

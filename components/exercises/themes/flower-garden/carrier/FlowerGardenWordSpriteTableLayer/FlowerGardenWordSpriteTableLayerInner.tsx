@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Canvas, matchFont } from '@shopify/react-native-skia';
 import { runOnUI, useSharedValue } from 'react-native-reanimated';
@@ -57,6 +64,8 @@ export function FlowerGardenWordSpriteTableLayerInner({
   highlightedCellIndex,
   extraRevealedBodyIndices,
   controllerRef,
+  renderCellBackground,
+  renderCell,
 }: FlowerWordSpriteTableLayerInnerProps) {
   const { publishWordSpriteBridge } = useExerciseRuntime();
   const { height } = useWindowDimensions();
@@ -77,7 +86,10 @@ export function FlowerGardenWordSpriteTableLayerInner({
     [spriteRect.w, spriteRect.h, nGridCols, nGridRows],
   );
 
-  const fontFamily = Platform.select({ ios: 'Helvetica', default: 'sans-serif' });
+  const fontFamily = Platform.select({
+    ios: 'Helvetica',
+    default: 'sans-serif',
+  });
 
   const bodyFont = useMemo(
     () =>
@@ -99,7 +111,10 @@ export function FlowerGardenWordSpriteTableLayerInner({
     [fontFamily, sizing.fontScale],
   );
 
-  const cellConfigs = useMemo(() => createFlowerCellConfigs(table, sizing), [table, sizing]);
+  const cellConfigs = useMemo(
+    () => createFlowerCellConfigs(table, sizing),
+    [table, sizing],
+  );
 
   const bodyCellIndices = useMemo(
     () => cellConfigs.filter(c => !c.isHeader).map(c => c.index),
@@ -109,8 +124,14 @@ export function FlowerGardenWordSpriteTableLayerInner({
     () => cellConfigs.filter(c => c.isHeader).map(c => c.index),
     [cellConfigs],
   );
-  const drawOrder = useMemo(() => sortFlowerDrawOrder(cellConfigs), [cellConfigs]);
-  const layoutParticles = useMemo(() => buildFlowerLayoutParticles(cellConfigs), [cellConfigs]);
+  const drawOrder = useMemo(
+    () => sortFlowerDrawOrder(cellConfigs),
+    [cellConfigs],
+  );
+  const layoutParticles = useMemo(
+    () => buildFlowerLayoutParticles(cellConfigs),
+    [cellConfigs],
+  );
   const persistentHighlights = useMemo(
     () => resolvePersistentHighlights(cellConfigs, highlightedCellIndex),
     [cellConfigs, highlightedCellIndex],
@@ -123,12 +144,12 @@ export function FlowerGardenWordSpriteTableLayerInner({
     return map;
   }, [persistentHighlights]);
 
-  const [revealedBodyIndices, setRevealedBodyIndices] = useState<ReadonlySet<number>>(
-    () => new Set(),
-  );
-  const [translatedIndices, setTranslatedIndices] = useState<ReadonlySet<number>>(
-    () => new Set(),
-  );
+  const [revealedBodyIndices, setRevealedBodyIndices] = useState<
+    ReadonlySet<number>
+  >(() => new Set());
+  const [translatedIndices, setTranslatedIndices] = useState<
+    ReadonlySet<number>
+  >(() => new Set());
   const cellLabelsSv = useSharedValue<string[]>([]);
   const capturedWordSv = useSharedValue('');
   const fallbackOrbPhase = useSharedValue<number>(OrbPhase.Idle);
@@ -218,9 +239,12 @@ export function FlowerGardenWordSpriteTableLayerInner({
     [revealBodyLabel, onMatchSuccess],
   );
 
-  const handleWordSpriteSoundJs = useCallback((kind: FlowerWordSpriteSoundKind) => {
-    onWordSpriteSoundRef.current?.(kind);
-  }, []);
+  const handleWordSpriteSoundJs = useCallback(
+    (kind: FlowerWordSpriteSoundKind) => {
+      onWordSpriteSoundRef.current?.(kind);
+    },
+    [],
+  );
 
   const bushConfigs = useBushConfigs(table);
   const cellTints = useMemo<RoseTintRgb[]>(() => {
@@ -234,7 +258,10 @@ export function FlowerGardenWordSpriteTableLayerInner({
   }, [bushConfigs, cellConfigs.length]);
 
   const labelColorsByCell = useMemo(
-    () => cellConfigs.map(c => rollRoseLabelColors(cellTints[c.index] ?? ROSE_TINT_PRESETS.scarlet)),
+    () =>
+      cellConfigs.map(c =>
+        rollRoseLabelColors(cellTints[c.index] ?? ROSE_TINT_PRESETS.scarlet),
+      ),
     [cellConfigs, cellTints],
   );
 
@@ -399,7 +426,10 @@ export function FlowerGardenWordSpriteTableLayerInner({
   });
 
   useEffect(() => {
-    if (highlightedCellIndex < 0 || highlightedCellIndex >= cellConfigs.length) {
+    if (
+      highlightedCellIndex < 0 ||
+      highlightedCellIndex >= cellConfigs.length
+    ) {
       return;
     }
 
@@ -456,38 +486,74 @@ export function FlowerGardenWordSpriteTableLayerInner({
   return (
     <>
       <Canvas style={styles.canvas} pointerEvents="none">
-        {drawOrder.map(config => (
-          <CellRoseBud
-            key={config.key}
-            config={config}
-            tint={cellTints[config.index] ?? ROSE_TINT_PRESETS.scarlet}
-            highlightTint={highlightTints.get(config.index) ?? null}
-            layoutX={layoutX}
-            layoutY={layoutY}
-            layoutScale={layoutScale}
-            layoutScaleMin={layoutScaleMin}
-            layoutScaleMax={layoutScaleMax}
-            clock={clock}
-            tintFlashPreset={tintFlashPreset}
-            tintFlashUntil={tintFlashUntil}
-            roseBudImage={roseBudImage}
-            roseCenterImage={roseCenterImage}
-            ringImages={ringImages}
-          />
-        ))}
+        {renderCellBackground != null &&
+          drawOrder.map(config => {
+            const props = {
+              config,
+              tint: cellTints[config.index] ?? ROSE_TINT_PRESETS.scarlet,
+              highlightTint: highlightTints.get(config.index) ?? null,
+              layoutX,
+              layoutY,
+              layoutScale,
+              layoutScaleMin,
+              layoutScaleMax,
+              clock,
+              tintFlashPreset,
+              tintFlashUntil,
+              roseBudImage,
+              roseCenterImage,
+              ringImages,
+            };
+            return (
+              <React.Fragment key={`${config.key}-background`}>
+                {renderCellBackground(props)}
+              </React.Fragment>
+            );
+          })}
         {drawOrder.map(config => {
-          if (!config.isHeader && !effectiveRevealedBodyIndices.has(config.index)) {
+          const props = {
+            config,
+            tint: cellTints[config.index] ?? ROSE_TINT_PRESETS.scarlet,
+            highlightTint: highlightTints.get(config.index) ?? null,
+            layoutX,
+            layoutY,
+            layoutScale,
+            layoutScaleMin,
+            layoutScaleMax,
+            clock,
+            tintFlashPreset,
+            tintFlashUntil,
+            roseBudImage,
+            roseCenterImage,
+            ringImages,
+          };
+          return renderCell != null ? (
+            <React.Fragment key={config.key}>
+              {renderCell(props)}
+            </React.Fragment>
+          ) : (
+            <CellRoseBud key={config.key} {...props} />
+          );
+        })}
+        {drawOrder.map(config => {
+          if (
+            !config.isHeader &&
+            !effectiveRevealedBodyIndices.has(config.index)
+          ) {
             return null;
           }
           const colors = labelColorsByCell[config.index]!;
           const highlightTint = highlightTints.get(config.index) ?? null;
-          const highlightColors = highlightTint != null ? rollRoseLabelColors(highlightTint) : null;
+          const highlightColors =
+            highlightTint != null ? rollRoseLabelColors(highlightTint) : null;
           return (
             <FlowerRoseLabel
               key={`${config.key}-label`}
               config={config}
               displayLabel={
-                translatedIndices.has(config.index) ? config.translation : undefined
+                translatedIndices.has(config.index)
+                  ? config.translation
+                  : undefined
               }
               font={config.isHeader ? headerFont : bodyFont}
               layoutX={layoutX}

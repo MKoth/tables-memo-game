@@ -8,6 +8,7 @@ import {
   SWAMP_ALGAE_SOURCES,
   SWAMP_STONE_SOURCES,
   SWAMP_DROP_SOURCES,
+  SWAMP_LILY_SOURCES,
 } from './swampThemeAssets';
 
 export type SwampThemeAssetsLoading = {
@@ -16,6 +17,7 @@ export type SwampThemeAssetsLoading = {
   decorationImages: SwampThemeImages['stones'] | null;
   accentImages: SwampThemeImages['algae'] | null;
   dropImages: SwampThemeImages['drops'] | null;
+  lilyImages: SwampThemeImages['lilies'] | null;
   progress: number;
 };
 
@@ -28,7 +30,10 @@ export type SwampThemeAssetsReady = {
 
 export type SwampThemeAssets = SwampThemeAssetsLoading | SwampThemeAssetsReady;
 
-function loadTrackedImage(source: number, onLoaded: () => void): Promise<SkImage> {
+function loadTrackedImage(
+  source: number,
+  onLoaded: () => void,
+): Promise<SkImage> {
   return loadSkiaImage(source).then(image => {
     onLoaded();
     return image;
@@ -42,12 +47,14 @@ async function loadPriorityImages(
     stones?: SwampThemeImages['stones'];
     algae?: SwampThemeImages['algae'];
     drops?: SwampThemeImages['drops'];
+    lilies?: SwampThemeImages['lilies'];
   }) => void,
 ): Promise<{
   seafloor: SkImage;
   stones: SwampThemeImages['stones'];
   algae: SwampThemeImages['algae'];
   drops: SwampThemeImages['drops'];
+  lilies: SwampThemeImages['lilies'];
 }> {
   const track = (source: number) => loadTrackedImage(source, onImageLoaded);
 
@@ -92,25 +99,48 @@ async function loadPriorityImages(
     return drops;
   });
 
-  const [seafloor, stones, algae, drops] = await Promise.all([
+  const liliesPromise = Promise.all(
+    SWAMP_LILY_SOURCES.map(([key, source]) =>
+      track(source).then(image => ({ key, image })),
+    ),
+  ).then(results => {
+    const lilies = Object.fromEntries(
+      results.map(({ key, image }) => [key, image]),
+    ) as SwampThemeImages['lilies'];
+    onPartial({ lilies });
+    return lilies;
+  });
+
+  const [seafloor, stones, algae, drops, lilies] = await Promise.all([
     seafloorPromise,
     stonesPromise,
     algaePromise,
     dropsPromise,
+    liliesPromise,
   ]);
 
-  return { seafloor, stones, algae, drops };
+  return { seafloor, stones, algae, drops, lilies };
 }
 
 export function useSwampThemeAssets(): SwampThemeAssets {
   const [backgroundImage, setBackgroundImage] = useState<SkImage | null>(null);
-  const [decorationImages, setDecorationImages] = useState<SwampThemeImages['stones'] | null>(null);
-  const [accentImages, setAccentImages] = useState<SwampThemeImages['algae'] | null>(null);
-  const [dropImages, setDropImages] = useState<SwampThemeImages['drops'] | null>(null);
+  const [decorationImages, setDecorationImages] = useState<
+    SwampThemeImages['stones'] | null
+  >(null);
+  const [accentImages, setAccentImages] = useState<
+    SwampThemeImages['algae'] | null
+  >(null);
+  const [dropImages, setDropImages] = useState<
+    SwampThemeImages['drops'] | null
+  >(null);
+  const [lilyImages, setLilyImages] = useState<
+    SwampThemeImages['lilies'] | null
+  >(null);
   const [progress, setProgress] = useState(0);
-  const [readyAssets, setReadyAssets] = useState<Omit<SwampThemeAssetsReady, 'phase' | 'progress'> | null>(
-    null,
-  );
+  const [readyAssets, setReadyAssets] = useState<Omit<
+    SwampThemeAssetsReady,
+    'phase' | 'progress'
+  > | null>(null);
   const loadedCountRef = useRef(0);
 
   useEffect(() => {
@@ -146,6 +176,9 @@ export function useSwampThemeAssets(): SwampThemeAssets {
           if (partial.drops != null) {
             setDropImages(partial.drops);
           }
+          if (partial.lilies != null) {
+            setLilyImages(partial.lilies);
+          }
         });
         if (cancelled) {
           return;
@@ -159,11 +192,15 @@ export function useSwampThemeAssets(): SwampThemeAssets {
             stones: priority.stones,
             algae: priority.algae,
             drops: priority.drops,
+            lilies: priority.lilies,
           },
         });
       } catch (error) {
         if (__DEV__) {
-          console.warn('[useSwampThemeAssets] Failed to preload assets:', error);
+          console.warn(
+            '[useSwampThemeAssets] Failed to preload assets:',
+            error,
+          );
         }
       }
     };
@@ -177,6 +214,7 @@ export function useSwampThemeAssets(): SwampThemeAssets {
       setDecorationImages(null);
       setAccentImages(null);
       setDropImages(null);
+      setLilyImages(null);
       setProgress(0);
       setReadyAssets(null);
     };
@@ -196,6 +234,7 @@ export function useSwampThemeAssets(): SwampThemeAssets {
     decorationImages,
     accentImages,
     dropImages,
+    lilyImages,
     progress,
   };
 }

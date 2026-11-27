@@ -3,6 +3,7 @@ import { SwampThemeScenery } from './scenery';
 import { useSwampThemeAssets } from './core/assets/useSwampThemeAssets';
 import { SwampThemeAssetsProvider } from './core/providers/SwampThemeAssetsProvider';
 import { SwampLoadingBackdrop } from './ui/loading/SwampLoadingBackdrop';
+import { SwampLilyWordSpriteTableLayer } from './carrier/SwampLilyWordSpriteTableLayer';
 
 function Stub() {
   return null;
@@ -22,7 +23,8 @@ export const swampTheme: Theme = {
   },
 
   wordSprite: {
-    tableCell: Stub as Theme['wordSprite']['tableCell'],
+    tableCell:
+      SwampLilyWordSpriteTableLayer as Theme['wordSprite']['tableCell'],
     sentenceRow: Stub as Theme['wordSprite']['sentenceRow'],
     option: Stub as Theme['wordSprite']['option'],
     match: Stub as Theme['wordSprite']['match'],
@@ -39,11 +41,13 @@ export const swampTheme: Theme = {
   },
 
   matchExercise: {
-    useCombinedGestures: useNoopStub as Theme['matchExercise']['useCombinedGestures'],
+    useCombinedGestures:
+      useNoopStub as Theme['matchExercise']['useCombinedGestures'],
   },
 
   escape: {
-    useRoamerEscapeCoordinator: useNoopStub as unknown as Theme['escape']['useRoamerEscapeCoordinator'],
+    useRoamerEscapeCoordinator:
+      useNoopStub as unknown as Theme['escape']['useRoamerEscapeCoordinator'],
   },
 
   tutorial: {
@@ -76,7 +80,8 @@ export const swampTheme: Theme = {
 
   assets: {
     useThemeAssets: useSwampThemeAssets as Theme['assets']['useThemeAssets'],
-    AssetsProvider: SwampThemeAssetsProvider as unknown as Theme['assets']['AssetsProvider'],
+    AssetsProvider:
+      SwampThemeAssetsProvider as unknown as Theme['assets']['AssetsProvider'],
   },
 
   shaders: {},

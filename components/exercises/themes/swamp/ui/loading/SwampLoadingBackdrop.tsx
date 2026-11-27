@@ -6,6 +6,8 @@ import {
   useExerciseClock,
 } from '../../../../core/clock/ExerciseClockProvider';
 import { SwampThemeSceneryBackground } from '../../scenery/SwampThemeSceneryBackground';
+import { useDropParticles } from '../../scenery/useDropParticles';
+import { DropLayer } from '../../scenery/DropLayer';
 import type { SwampThemeImages } from '../../core/assets/swampThemeAssets';
 
 const FALLBACK_COLOR = '#0a1a08';
@@ -26,18 +28,33 @@ function SceneryBackdrop({
   height: number;
 }) {
   const clock = useExerciseClock();
+  const particles = useDropParticles({
+    screenBounds: { width, height },
+    clock,
+  });
 
   return (
-    <SwampThemeSceneryBackground
-      seafloorImage={backgroundImage}
-      stoneImages={decorationImages}
-      algaeImages={accentImages}
-      dropImages={dropImages}
-      width={width}
-      height={height}
-      clock={clock}
-      dimOverlay
-    />
+    <>
+      <SwampThemeSceneryBackground
+        seafloorImage={backgroundImage}
+        stoneImages={decorationImages}
+        algaeImages={accentImages}
+        width={width}
+        height={height}
+        clock={clock}
+        particles={particles}
+        dimOverlay
+      />
+      {dropImages != null && (
+        <DropLayer
+          dropImages={Object.values(dropImages)}
+          width={width}
+          height={height}
+          clock={clock}
+          dropFlat={particles.dropFlat}
+        />
+      )}
+    </>
   );
 }
 
@@ -64,7 +81,9 @@ export function SwampLoadingBackdrop({
         <ExerciseClockProvider>
           <SceneryBackdrop
             backgroundImage={backgroundImage}
-            decorationImages={decorationImages as SwampThemeImages['stones'] | null}
+            decorationImages={
+              decorationImages as SwampThemeImages['stones'] | null
+            }
             accentImages={accentImages as SwampThemeImages['algae'] | null}
             dropImages={dropImages as SwampThemeImages['drops'] | null}
             width={width}

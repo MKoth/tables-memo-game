@@ -3,6 +3,8 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSwampThemeAssetsContext } from '../core/providers/SwampThemeAssetsProvider';
 import { useExerciseClock } from '../../../core';
 import { SwampThemeSceneryBackground } from './SwampThemeSceneryBackground';
+import { useDropParticles } from './useDropParticles';
+import { DropLayer } from './DropLayer';
 
 function SwampThemeSceneryComponent({
   algaeLayerGeneration,
@@ -12,24 +14,39 @@ function SwampThemeSceneryComponent({
   const { width, height } = useWindowDimensions();
   const { images } = useSwampThemeAssetsContext();
   const clock = useExerciseClock();
+  const particles = useDropParticles({
+    screenBounds: { width, height },
+    clock,
+  });
 
   if (width === 0 || height === 0) {
     return null;
   }
 
   return (
-    <View style={styles.container} pointerEvents="none">
-      <SwampThemeSceneryBackground
-        seafloorImage={images.seafloor}
-        stoneImages={images.stones}
-        algaeImages={images.algae}
-        dropImages={images.drops}
-        width={width}
-        height={height}
-        clock={clock}
-        algaeLayerGeneration={algaeLayerGeneration}
-      />
-    </View>
+    <>
+      <View style={styles.container} pointerEvents="none">
+        <SwampThemeSceneryBackground
+          seafloorImage={images.seafloor}
+          stoneImages={images.stones}
+          algaeImages={images.algae}
+          width={width}
+          height={height}
+          clock={clock}
+          particles={particles}
+          algaeLayerGeneration={algaeLayerGeneration}
+        />
+      </View>
+      <View style={styles.dropOverlay} pointerEvents="none">
+        <DropLayer
+          dropImages={Object.values(images.drops)}
+          width={width}
+          height={height}
+          clock={clock}
+          dropFlat={particles.dropFlat}
+        />
+      </View>
+    </>
   );
 }
 
@@ -43,5 +60,14 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     overflow: 'hidden',
+    zIndex: 0,
+  },
+  dropOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    zIndex: 6,
   },
 });

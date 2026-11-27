@@ -42,17 +42,30 @@ export const SWAMP_IMAGE_ASSETS = {
     20: require('../../../../../../assets/images/swamp_theme/algae/algae20.png'),
     21: require('../../../../../../assets/images/swamp_theme/algae/algae21.png'),
   },
+  lillies: {
+    center: require('../../../../../../assets/images/swamp_theme/lillies/lilly_center.png'),
+    ring1: require('../../../../../../assets/images/swamp_theme/lillies/lilly_ring1.png'),
+    ring2: require('../../../../../../assets/images/swamp_theme/lillies/lilly_ring2.png'),
+    ring3: require('../../../../../../assets/images/swamp_theme/lillies/lilly_ring3.png'),
+    leaf1: require('../../../../../../assets/images/swamp_theme/lillies/lillie_leaf1.png'),
+    leaf2: require('../../../../../../assets/images/swamp_theme/lillies/lillie_leaf2.png'),
+    leaf3: require('../../../../../../assets/images/swamp_theme/lillies/lillie_leaf3.png'),
+    leaf4: require('../../../../../../assets/images/swamp_theme/lillies/lillie_leaf4.png'),
+    leaf5: require('../../../../../../assets/images/swamp_theme/lillies/lillie_leaf5.png'),
+  },
 } as const;
 
 export type StoneVariant = keyof typeof SWAMP_IMAGE_ASSETS.stones;
 export type AlgaeVariant = keyof typeof SWAMP_IMAGE_ASSETS.algae;
 export type DropVariant = keyof typeof SWAMP_IMAGE_ASSETS.drops;
+export type LilyAssetKey = keyof typeof SWAMP_IMAGE_ASSETS.lillies;
 
 export type SwampThemeImages = {
   seafloor: SkImage;
   stones: Record<StoneVariant, SkImage>;
   algae: Record<AlgaeVariant, SkImage>;
   drops: Record<DropVariant, SkImage>;
+  lilies: Record<LilyAssetKey, SkImage>;
 };
 
 export const SWAMP_PRIORITY_IMAGE_SOURCE = SWAMP_IMAGE_ASSETS.seafloor;
@@ -100,10 +113,23 @@ export const SWAMP_DROP_SOURCES: Array<[DropVariant, number]> = [
   [3, SWAMP_IMAGE_ASSETS.drops[3]],
 ];
 
+export const SWAMP_LILY_SOURCES: Array<[LilyAssetKey, number]> = [
+  ['center', SWAMP_IMAGE_ASSETS.lillies.center],
+  ['ring1', SWAMP_IMAGE_ASSETS.lillies.ring1],
+  ['ring2', SWAMP_IMAGE_ASSETS.lillies.ring2],
+  ['ring3', SWAMP_IMAGE_ASSETS.lillies.ring3],
+  ['leaf1', SWAMP_IMAGE_ASSETS.lillies.leaf1],
+  ['leaf2', SWAMP_IMAGE_ASSETS.lillies.leaf2],
+  ['leaf3', SWAMP_IMAGE_ASSETS.lillies.leaf3],
+  ['leaf4', SWAMP_IMAGE_ASSETS.lillies.leaf4],
+  ['leaf5', SWAMP_IMAGE_ASSETS.lillies.leaf5],
+];
+
 export const SWAMP_IMAGE_COUNT =
   1 +
   SWAMP_STONE_SOURCES.length +
   SWAMP_ALGAE_SOURCES.length +
-  SWAMP_DROP_SOURCES.length;
+  SWAMP_DROP_SOURCES.length +
+  SWAMP_LILY_SOURCES.length;
 
 export const SWAMP_PRELOAD_TOTAL = SWAMP_IMAGE_COUNT;
