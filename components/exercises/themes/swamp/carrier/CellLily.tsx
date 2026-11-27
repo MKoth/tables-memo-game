@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ColorMatrix,
   FilterMode,
   Group,
   Image,
@@ -35,6 +36,13 @@ const LEAF_ZOOM_ROTATION_MIN_DEGREES = 15;
 const LEAF_ZOOM_ROTATION_MAX_DEGREES = 75;
 const MAX_RING_ROTATION_RATES = [1.5, 1.3, 0.9] as const;
 const MAX_CENTER_ROTATION_RATE = 0.28;
+const SWAMP_LEAF_TINTS = [
+  [0.91, 0.79, 0.32],
+  [0.89, 0.78, 0.31],
+  [0.93, 0.81, 0.34],
+  [0.9, 0.77, 0.3],
+  [0.92, 0.8, 0.33],
+] as const;
 
 const SPRITE_SAMPLING = {
   filter: FilterMode.Linear,
@@ -85,10 +93,21 @@ function getRandomSignedAngle(
 }
 
 function getLeafAssignment(index: number, leaves: readonly SkImage[]) {
-  const variantHash = hashIndex(index, 11);
+  const variantIndex = Math.floor(getStableRandom(index, 11) * leaves.length);
   const sizeFraction = getStableRandom(index, 37);
+  const tintIndex = Math.floor(
+    getStableRandom(index, 53) * SWAMP_LEAF_TINTS.length,
+  );
+  const tint = SWAMP_LEAF_TINTS[tintIndex]!;
+  const brightness = 1.2 + getStableRandom(index, 71) * 0.1;
   return {
-    image: leaves[variantHash % leaves.length] ?? leaves[0]!,
+    image: leaves[variantIndex] ?? leaves[0]!,
+    colorMatrix: [
+      tint[0] * brightness, 0, 0, 0, 0,
+      0, tint[1] * brightness, 0, 0, 0,
+      0, 0, tint[2] * brightness, 0, 0,
+      0, 0, 0, 1, 0,
+    ],
     sizeScale:
       LEAF_SIZE_SCALE_MIN +
       sizeFraction * (LEAF_SIZE_SCALE_MAX - LEAF_SIZE_SCALE_MIN),
@@ -196,7 +215,9 @@ export function CellLily({
           width={leafSize}
           height={leafSize}
           fit="contain"
-        />
+        >
+          <ColorMatrix matrix={leaf.colorMatrix} />
+        </Image>
       </Group>
     );
   }
