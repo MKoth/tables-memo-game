@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { getTableBodyWords, spanishPresentTable2Plural } from '../../../../data/tableData';
 import { SwampThemeScenery } from './scenery';
@@ -13,18 +13,29 @@ import { ExerciseShell } from '../../shared';
 import { ExerciseCornerControls } from '../../ui';
 
 const WORD_SPRITE_LAYER_Z = 5;
+const ALGAE_LAYER_REMOUNT_DELAY_MS = 0;
 
 function SwampThemeExerciseContent() {
   const table = spanishPresentTable2Plural;
   const words = useMemo(() => getTableBodyWords(table), [table]);
   const tutorialStep = useExerciseStore((state) => state.tutorialStep);
   const tutorialActive = tutorialStep !== 'idle';
+  const [algaeLayerGeneration, setAlgaeLayerGeneration] = useState(0);
+
+  useEffect(() => {
+    const timeout = setTimeout(
+      () => setAlgaeLayerGeneration(generation => generation + 1),
+      ALGAE_LAYER_REMOUNT_DELAY_MS,
+    );
+
+    return () => clearTimeout(timeout);
+  }, []);
 
   return (
     <ExerciseRuntimeProvider>
       <ExerciseClockProvider>
         <View style={styles.container}>
-          <SwampThemeScenery />
+          <SwampThemeScenery algaeLayerGeneration={algaeLayerGeneration} />
           <View style={styles.wordSpriteLayer} pointerEvents="box-none" />
           <ExerciseCornerControls />
         </View>

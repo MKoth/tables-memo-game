@@ -4,7 +4,11 @@ import { useSwampThemeAssetsContext } from '../core/providers/SwampThemeAssetsPr
 import { useExerciseClock } from '../../../core';
 import { SwampThemeSceneryBackground } from './SwampThemeSceneryBackground';
 
-function SwampThemeSceneryComponent() {
+function SwampThemeSceneryComponent({
+  algaeLayerGeneration,
+}: {
+  algaeLayerGeneration?: number;
+}) {
   const { width, height } = useWindowDimensions();
   const { images } = useSwampThemeAssetsContext();
   const clock = useExerciseClock();
@@ -23,6 +27,7 @@ function SwampThemeSceneryComponent() {
         width={width}
         height={height}
         clock={clock}
+        algaeLayerGeneration={algaeLayerGeneration}
       />
     </View>
   );

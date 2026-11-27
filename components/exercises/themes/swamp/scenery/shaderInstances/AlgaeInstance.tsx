@@ -90,6 +90,8 @@ export function AlgaeInstance({
   waveDecay: algaeWaveDecay,
 }: AlgaeInstanceProps) {
   const beamTintUniform = [...beamTint] as [number, number, number];
+  const currentDirUniform = [Math.cos(currentAngle), Math.sin(currentAngle)] as [number, number];
+  const currentPerpUniform = [-Math.sin(currentAngle), Math.cos(currentAngle)] as [number, number];
 
   const uniforms = useDerivedValue(() => {
     'worklet';
@@ -133,7 +135,8 @@ export function AlgaeInstance({
       algaeY: y,
       algaeW: width,
       algaeH: height,
-      currentAngle,
+      currentDir: currentDirUniform,
+      currentPerp: currentPerpUniform,
       waveAmplitude,
       waveFreq,
       waveSpeed,

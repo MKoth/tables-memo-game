@@ -82,7 +82,7 @@ export const STONE_SHADER_PARAMS = {
 
 export const ALGAE_SCATTER_PARAMS = {
   /** Number of algae randomly placed across the scene. */
-  count: 50,
+  count: 30,
   /** Minimum algae size in pixels. */
   minSize: 70,
   /** Maximum algae size in pixels. */

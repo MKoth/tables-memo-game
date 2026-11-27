@@ -10,7 +10,8 @@ uniform float algaeX;
 uniform float algaeY;
 uniform float algaeW;
 uniform float algaeH;
-uniform float currentAngle;
+uniform float2 currentDir;
+uniform float2 currentPerp;
 uniform float waveAmplitude;
 uniform float waveFreq;
 uniform float waveSpeed;
@@ -41,8 +42,6 @@ half4 main(float2 fragCoord) {
   half4 earlyCheck = algaeTexture.eval(fragCoord);
   if (earlyCheck.a < 0.01) { return earlyCheck; }
 
-  vec2 currentDir = vec2(cos(currentAngle), sin(currentAngle));
-  vec2 currentPerp = vec2(-sin(currentAngle), cos(currentAngle));
   float along = dot(uv - 0.5, currentDir);
   float perp = dot(uv - 0.5, currentPerp);
 

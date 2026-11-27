@@ -24,6 +24,8 @@ function compileAlgaeEffect(): SkRuntimeEffect {
 }
 
 const algaeEffect = compileAlgaeEffect();
+const EMPTY_WAVE_CENTERS = Array(MAX_WAVES_PER_SPRITE * 2).fill(0);
+const EMPTY_WAVE_VALUES = Array(MAX_WAVES_PER_SPRITE).fill(0);
 
 export type AlgaeShadowInstanceProps = {
   image: SkImage;
@@ -61,6 +63,8 @@ export function AlgaeShadowInstance({
   clock,
 }: AlgaeShadowInstanceProps) {
   const shadowColorUniform = [...shadowColor] as [number, number, number];
+  const currentDirUniform = [Math.cos(currentAngle), Math.sin(currentAngle)] as [number, number];
+  const currentPerpUniform = [-Math.sin(currentAngle), Math.cos(currentAngle)] as [number, number];
 
   // Shift the entire rect by offset — shadow renders at a displaced position
   const shiftedX = x + offsetX;
@@ -72,7 +76,8 @@ export function AlgaeShadowInstance({
     algaeY: shiftedY,
     algaeW: width,
     algaeH: height,
-    currentAngle,
+    currentDir: currentDirUniform,
+    currentPerp: currentPerpUniform,
     waveAmplitude,
     waveFreq,
     waveSpeed,
@@ -89,10 +94,10 @@ export function AlgaeShadowInstance({
     wobbleFreq: algaeDeformDefaults.wobbleFreq,
     wobbleAmp: algaeDeformDefaults.wobbleAmp,
     wobbleSpeed: algaeDeformDefaults.wobbleSpeed,
-    waveCenters: Array(MAX_WAVES_PER_SPRITE * 2).fill(0),
-    waveRadii: Array(MAX_WAVES_PER_SPRITE).fill(0),
-    waveStrengths: Array(MAX_WAVES_PER_SPRITE).fill(0),
-    waveWidths: Array(MAX_WAVES_PER_SPRITE).fill(0),
+    waveCenters: EMPTY_WAVE_CENTERS,
+    waveRadii: EMPTY_WAVE_VALUES,
+    waveStrengths: EMPTY_WAVE_VALUES,
+    waveWidths: EMPTY_WAVE_VALUES,
     waveCount: 0,
     waveDecay: 0.0015,
   }));
