@@ -46,6 +46,7 @@ export type FlowerWordSpriteTableLayerInnerProps = {
   highlightedCellIndex: number;
   extraRevealedBodyIndices?: ReadonlySet<number> | readonly number[];
   controllerRef?: RefObject<FlowerWordSpriteTableLayerController | null>;
+  renderCellShadow?: (props: CellRoseBudProps) => ReactNode;
   renderCellBackground?: (props: CellRoseBudProps) => ReactNode;
   renderCell?: (props: CellRoseBudProps) => ReactNode;
 };

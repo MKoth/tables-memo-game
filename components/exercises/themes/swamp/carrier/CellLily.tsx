@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Atlas,
+  Circle,
   ColorMatrix,
   FilterMode,
   Group,
@@ -36,6 +37,13 @@ const CENTER_BULGE_MAX = 0.8;
 const LEAF_SIZE_SCALE_MIN = 0.88;
 const LEAF_SIZE_SCALE_MAX = 1.68;
 const LEAF_SWAY_AMPLITUDE_SCALE = 0.5;
+const OUTER_RING_SHADOW_OFFSET_X = 3;
+const OUTER_RING_SHADOW_OFFSET_Y = -6;
+const OUTER_RING_SHADOW_OPACITY = 0.24;
+const LEAF_SHADOW_OFFSET_X = 1;
+const LEAF_SHADOW_OFFSET_Y_SCALE = 0.3;
+const LEAF_SHADOW_RADIUS_SCALE = 0.6;
+const LEAF_SHADOW_COLOR = 'rgba(0, 0, 0, 0.18)';
 const LEAF_DROP_COUNT_MIN = 6;
 const LEAF_DROP_COUNT_MAX = 8;
 const LEAF_DROP_OPACITY_MIN = 0.38;
@@ -60,6 +68,13 @@ const SPRITE_SAMPLING = {
   filter: FilterMode.Linear,
   mipmap: MipmapMode.Linear,
 } as const;
+
+const OUTER_RING_SHADOW_COLOR_MATRIX = [
+  0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0,
+  0, 0, 0, 1, 0,
+];
 
 type LilyDrop = {
   variantIndex: number;
@@ -320,6 +335,56 @@ function useLilyOscillation({
   );
 }
 
+export function CellLilyLeafShadow({
+  config,
+  layoutX,
+  layoutY,
+  clock,
+  lilyImages,
+  dropParticles,
+  interactionActive,
+}: CellLilyProps) {
+  const index = config.index;
+  const leaves = [
+    lilyImages.leaf1,
+    lilyImages.leaf2,
+    lilyImages.leaf3,
+    lilyImages.leaf4,
+    lilyImages.leaf5,
+  ];
+  const leaf = getLeafAssignment(index, leaves);
+  const leafSize = config.bellSize * leaf.sizeScale;
+  const lilyOscillation = useLilyOscillation({
+    config,
+    layoutX,
+    layoutY,
+    clock,
+    dropParticles,
+    interactionActive,
+  });
+  const cx = useDerivedValue(
+    () =>
+      (layoutX.value[index] ?? 0) +
+      lilyOscillation.value.offsetX * LEAF_SWAY_AMPLITUDE_SCALE +
+      LEAF_SHADOW_OFFSET_X,
+  );
+  const cy = useDerivedValue(
+    () =>
+      (layoutY.value[index] ?? 0) +
+      lilyOscillation.value.offsetY * LEAF_SWAY_AMPLITUDE_SCALE +
+      leafSize * LEAF_SHADOW_OFFSET_Y_SCALE,
+  );
+
+  return (
+    <Circle
+      cx={cx}
+      cy={cy}
+      r={leafSize * LEAF_SHADOW_RADIUS_SCALE}
+      color={LEAF_SHADOW_COLOR}
+    />
+  );
+}
+
 function CellLilyLeaf({
   config,
   layoutX,
@@ -351,6 +416,11 @@ function CellLilyLeaf({
     LEAF_ZOOM_ROTATION_MIN_DEGREES,
     LEAF_ZOOM_ROTATION_MAX_DEGREES,
   );
+  const shadowRingRotationRate = getRandomSignedRotation(
+    index,
+    677,
+    MAX_RING_ROTATION_RATES[2],
+  );
   const lilyOscillation = useLilyOscillation({
     config,
     layoutX,
@@ -381,25 +451,71 @@ function CellLilyLeaf({
       { rotate: leafBaseRotation + openness * leafZoomRotation },
     ];
   });
+  const outerRingShadowTransform = useDerivedValue(() => {
+    const scale = layoutScale.value[index] ?? 1;
+    const min = layoutScaleMin.value[index] ?? 0;
+    const max = layoutScaleMax.value[index] ?? min;
+    const range = max - min;
+    const openness =
+      range > 1e-6 ? Math.max(0, Math.min(1, (scale - min) / range)) : 0;
+    const flowerScale =
+      CLOSED_FLOWER_SCALE +
+      openness * (OPEN_FLOWER_SCALE - CLOSED_FLOWER_SCALE);
+    const ringRotation = openness * shadowRingRotationRate;
+
+    return [
+      {
+        translateX:
+          (layoutX.value[index] ?? 0) +
+          lilyOscillation.value.offsetX +
+          OUTER_RING_SHADOW_OFFSET_X,
+      },
+      {
+        translateY:
+          (layoutY.value[index] ?? 0) +
+          lilyOscillation.value.offsetY +
+          OUTER_RING_SHADOW_OFFSET_Y,
+      },
+      { rotate: ringRotation },
+      { scale: scale * (flowerScale / 0.7) },
+    ];
+  });
 
   return (
-    <Group transform={leafTransform}>
-      <Image
-        image={leaf.image}
-        x={-leafSize / 2}
-        y={-leafSize / 2}
-        width={leafSize}
-        height={leafSize}
-        fit="contain"
+    <>
+      <Group transform={leafTransform}>
+        <Image
+          image={leaf.image}
+          x={-leafSize / 2}
+          y={-leafSize / 2}
+          width={leafSize}
+          height={leafSize}
+          fit="contain"
+        >
+          <ColorMatrix matrix={leaf.colorMatrix} />
+        </Image>
+        {createDropAtlasBatches(leafDrops, Object.values(dropImages)).map(
+          batch => (
+            <DropAtlasBatch key={batch.key} batch={batch} />
+          ),
+        )}
+      </Group>
+      <Group
+        opacity={OUTER_RING_SHADOW_OPACITY}
+        transform={outerRingShadowTransform}
       >
-        <ColorMatrix matrix={leaf.colorMatrix} />
-      </Image>
-      {createDropAtlasBatches(leafDrops, Object.values(dropImages)).map(
-        batch => (
-          <DropAtlasBatch key={batch.key} batch={batch} />
-        ),
-      )}
-    </Group>
+        <Image
+          image={lilyImages.ring3}
+          x={-config.bellSize / 2}
+          y={-config.bellSize / 2}
+          width={config.bellSize}
+          height={config.bellSize}
+          fit="contain"
+        >
+          <ColorMatrix matrix={OUTER_RING_SHADOW_COLOR_MATRIX} />
+        </Image>
+      </Group>
+    </>
   );
 }
 

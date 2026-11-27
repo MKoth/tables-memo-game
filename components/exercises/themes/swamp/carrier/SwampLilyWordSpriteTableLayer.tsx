@@ -4,7 +4,7 @@ import { useExerciseRuntime } from '../../../core';
 import { FlowerGardenWordSpriteTableLayerInner } from '../../flower-garden/carrier/FlowerGardenWordSpriteTableLayer/FlowerGardenWordSpriteTableLayerInner';
 import { DEFAULT_TRANSLATION_DISPLAY_MS } from '../../flower-garden/carrier/FlowerGardenWordSpriteTableLayer/config/flowerTableLayerConfig';
 import type { FlowerWordSpriteTableLayerController } from '../../flower-garden/carrier/FlowerGardenWordSpriteTableLayer/types';
-import { CellLily } from './CellLily';
+import { CellLily, CellLilyLeafShadow } from './CellLily';
 import { useSwampThemeAssetsContext } from '../core/providers/SwampThemeAssetsProvider';
 import type { SwampDropParticles } from '../scenery/useDropParticles';
 
@@ -52,6 +52,14 @@ export function SwampLilyWordSpriteTableLayer({
           | React.RefObject<FlowerWordSpriteTableLayerController | null>
           | undefined
       }
+      renderCellShadow={props => (
+        <CellLilyLeafShadow
+          {...props}
+          lilyImages={lilyImages}
+          dropImages={dropImages}
+          dropParticles={dropParticles}
+        />
+      )}
       renderCellBackground={props => (
         <CellLily
           {...props}

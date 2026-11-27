@@ -68,6 +68,7 @@ export function FlowerGardenWordSpriteTableLayerInner({
   highlightedCellIndex,
   extraRevealedBodyIndices,
   controllerRef,
+  renderCellShadow,
   renderCellBackground,
   renderCell,
 }: FlowerWordSpriteTableLayerInnerProps) {
@@ -493,6 +494,31 @@ export function FlowerGardenWordSpriteTableLayerInner({
   return (
     <>
       <Canvas style={styles.canvas} pointerEvents="none">
+        {renderCellShadow != null &&
+          drawOrder.map(config => {
+            const props = {
+              config,
+              tint: cellTints[config.index] ?? ROSE_TINT_PRESETS.scarlet,
+              highlightTint: highlightTints.get(config.index) ?? null,
+              layoutX,
+              layoutY,
+              layoutScale,
+              layoutScaleMin,
+              layoutScaleMax,
+              clock,
+              tintFlashPreset,
+              tintFlashUntil,
+              roseBudImage,
+              roseCenterImage,
+              ringImages,
+              interactionActive,
+            };
+            return (
+              <React.Fragment key={`${config.key}-shadow`}>
+                {renderCellShadow(props)}
+              </React.Fragment>
+            );
+          })}
         {renderCellBackground != null &&
           drawOrder.map(config => {
             const props = {
