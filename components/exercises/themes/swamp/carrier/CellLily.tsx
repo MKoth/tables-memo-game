@@ -25,13 +25,21 @@ const LILY_HUES = [
 
 const CLOSED_PETAL_THICKNESS = 0.68;
 const OPEN_PETAL_THICKNESS = 1.45;
-const CLOSED_FLOWER_SCALE = 0.42;
+const CLOSED_FLOWER_SCALE = 0.6;
 const OPEN_FLOWER_SCALE = 0.58;
 const CLOSED_CENTER_SCALE = 0.5;
 const OPEN_CENTER_SCALE = 0.6;
 const CENTER_BULGE_MAX = 0.8;
 const LEAF_SIZE_SCALE_MIN = 0.88;
 const LEAF_SIZE_SCALE_MAX = 1.68;
+const LEAF_DROP_COUNT_MIN = 6;
+const LEAF_DROP_COUNT_MAX = 8;
+const LEAF_DROP_OPACITY_MIN = 0.38;
+const LEAF_DROP_OPACITY_MAX = 0.54;
+const LEAF_DROP_SIZE_MIN_SCALE = 0.035;
+const LEAF_DROP_SIZE_MAX_SCALE = 0.16;
+const FLOWER_DROP_COUNT_MIN = 0;
+const FLOWER_DROP_COUNT_MAX = 3;
 const LEAF_ZOOM_ROTATION_MIN_DEGREES = 15;
 const LEAF_ZOOM_ROTATION_MAX_DEGREES = 75;
 const MAX_RING_ROTATION_RATES = [1.5, 1.3, 0.9] as const;
@@ -59,6 +67,7 @@ const lilyEffect = compiledLilyEffect;
 
 export type CellLilyProps = CellRoseBudProps & {
   lilyImages: SwampThemeImages['lilies'];
+  dropImages: SwampThemeImages['drops'];
   layer?: 'leaf' | 'flower';
 };
 
@@ -92,6 +101,15 @@ function getRandomSignedAngle(
   return (direction * degrees * Math.PI) / 180;
 }
 
+function getOpacityColorMatrix(opacity: number) {
+  return [
+    1, 0, 0, 0, 0,
+    0, 1, 0, 0, 0,
+    0, 0, 1, 0, 0,
+    0, 0, 0, opacity, 0,
+  ];
+}
+
 function getLeafAssignment(index: number, leaves: readonly SkImage[]) {
   const variantIndex = Math.floor(getStableRandom(index, 11) * leaves.length);
   const sizeFraction = getStableRandom(index, 37);
@@ -114,6 +132,84 @@ function getLeafAssignment(index: number, leaves: readonly SkImage[]) {
   };
 }
 
+function getLeafDrops(
+  index: number,
+  leafSize: number,
+  dropImages: readonly SkImage[],
+) {
+  const count =
+    LEAF_DROP_COUNT_MIN +
+    Math.floor(
+      getStableRandom(index, 151) *
+        (LEAF_DROP_COUNT_MAX - LEAF_DROP_COUNT_MIN + 1),
+    );
+  const phase = getStableRandom(index, 149) * Math.PI * 2;
+  return Array.from({ length: count }, (_, dropIndex) => {
+    const salt = 200 + dropIndex * 13;
+    const angle = phase + dropIndex * 2.39996;
+    const radius = 0.22 + Math.sqrt((dropIndex + 0.5) / count) * 0.2;
+    const sizeScale =
+      LEAF_DROP_SIZE_MIN_SCALE +
+      getStableRandom(index, salt + 2) *
+        (LEAF_DROP_SIZE_MAX_SCALE - LEAF_DROP_SIZE_MIN_SCALE);
+    const size = leafSize * sizeScale;
+    const imageIndex = Math.floor(
+      getStableRandom(index, salt + 3) * dropImages.length,
+    );
+
+    return {
+      image: dropImages[imageIndex] ?? dropImages[0]!,
+      x: Math.cos(angle) * radius * leafSize,
+      y: Math.sin(angle) * radius * leafSize,
+      size,
+      rotation: getRandomAngle(index, salt + 4),
+      opacity:
+        LEAF_DROP_OPACITY_MIN +
+        getStableRandom(index, salt + 5) *
+          (LEAF_DROP_OPACITY_MAX - LEAF_DROP_OPACITY_MIN),
+    };
+  });
+}
+
+function getFlowerDrops(
+  index: number,
+  bellSize: number,
+  dropImages: readonly SkImage[],
+  surfaceIndex: number,
+) {
+  const surfaceSalt = 301 + surfaceIndex * 19;
+  const count =
+    FLOWER_DROP_COUNT_MIN +
+    Math.floor(
+      getStableRandom(index, surfaceSalt) *
+        (FLOWER_DROP_COUNT_MAX - FLOWER_DROP_COUNT_MIN + 1),
+    );
+  const isCenter = surfaceIndex === 3;
+  return Array.from({ length: count }, (_, dropIndex) => {
+    const salt = surfaceSalt + 10 + dropIndex * 7;
+    const angle = getStableRandom(index, salt) * Math.PI * 2;
+    const radius = isCenter
+      ? getStableRandom(index, salt + 1) * 0.13
+      : 0.23 + getStableRandom(index, salt + 1) * 0.2;
+    const size = bellSize * (0.045 + getStableRandom(index, salt + 2) * 0.04);
+    const imageIndex = Math.floor(
+      getStableRandom(index, salt + 3) * dropImages.length,
+    );
+
+    return {
+      image: dropImages[imageIndex] ?? dropImages[0]!,
+      x: Math.cos(angle) * radius * bellSize,
+      y: Math.sin(angle) * radius * bellSize,
+      size,
+      rotation: getRandomAngle(index, salt + 4),
+      opacity:
+        LEAF_DROP_OPACITY_MIN +
+        getStableRandom(index, salt + 5) *
+          (LEAF_DROP_OPACITY_MAX - LEAF_DROP_OPACITY_MIN),
+    };
+  });
+}
+
 export function CellLily({
   config,
   highlightTint,
@@ -123,6 +219,7 @@ export function CellLily({
   layoutScaleMin,
   layoutScaleMax,
   lilyImages,
+  dropImages,
   layer = 'flower',
 }: CellLilyProps) {
   const index = config.index;
@@ -135,6 +232,7 @@ export function CellLily({
   ];
   const leaf = getLeafAssignment(index, leaves);
   const leafSize = config.bellSize * leaf.sizeScale;
+  const leafDrops = getLeafDrops(index, leafSize, Object.values(dropImages));
   const leafBaseRotation = getRandomAngle(index, 1031);
   const leafZoomRotation = getRandomSignedAngle(
     index,
@@ -188,6 +286,44 @@ export function CellLily({
     };
   });
 
+  const ring1DropTransform = useDerivedValue(() => {
+    const { x: left, y: top, size, ringRotation1 } = uniforms.value;
+    return [
+      { translateX: left + size / 2 },
+      { translateY: top + size / 2 },
+      { rotate: ringRotation1 },
+      { scale: size / config.bellSize },
+    ];
+  });
+  const ring2DropTransform = useDerivedValue(() => {
+    const { x: left, y: top, size, ringRotation2 } = uniforms.value;
+    return [
+      { translateX: left + size / 2 },
+      { translateY: top + size / 2 },
+      { rotate: ringRotation2 },
+      { scale: size / config.bellSize },
+    ];
+  });
+  const ring3DropTransform = useDerivedValue(() => {
+    const { x: left, y: top, size, ringRotation3 } = uniforms.value;
+    return [
+      { translateX: left + size / 2 },
+      { translateY: top + size / 2 },
+      { rotate: ringRotation3 },
+      { scale: size / config.bellSize },
+    ];
+  });
+  const centerDropTransform = useDerivedValue(() => {
+    const { x: left, y: top, size, centerRotation, centerScale } =
+      uniforms.value;
+    return [
+      { translateX: left + size / 2 },
+      { translateY: top + size / 2 },
+      { rotate: centerRotation },
+      { scale: (size / config.bellSize) * (centerScale / CLOSED_CENTER_SCALE) },
+    ];
+  });
+
   const x = useDerivedValue(() => uniforms.value.x);
   const y = useDerivedValue(() => uniforms.value.y);
   const size = useDerivedValue(() => uniforms.value.size);
@@ -218,58 +354,124 @@ export function CellLily({
         >
           <ColorMatrix matrix={leaf.colorMatrix} />
         </Image>
+        {leafDrops.map((drop, dropIndex) => (
+          <Group
+            key={`leaf-drop-${dropIndex}`}
+            opacity={drop.opacity}
+            transform={[
+              { translateX: drop.x },
+              { translateY: drop.y },
+              { rotate: drop.rotation },
+            ]}
+          >
+            <Image
+              image={drop.image}
+              x={-drop.size / 2}
+              y={-drop.size / 2}
+              width={drop.size}
+              height={drop.size}
+              fit="contain"
+            />
+          </Group>
+        ))}
       </Group>
     );
   }
 
+  const flowerDropSurfaces = [
+    {
+      drops: getFlowerDrops(index, config.bellSize, Object.values(dropImages), 0),
+      transform: ring1DropTransform,
+    },
+    {
+      drops: getFlowerDrops(index, config.bellSize, Object.values(dropImages), 1),
+      transform: ring2DropTransform,
+    },
+    {
+      drops: getFlowerDrops(index, config.bellSize, Object.values(dropImages), 2),
+      transform: ring3DropTransform,
+    },
+    {
+      drops: getFlowerDrops(index, config.bellSize, Object.values(dropImages), 3),
+      transform: centerDropTransform,
+    },
+  ];
+
   return (
-    <Rect x={x} y={y} width={size} height={size}>
-      <Shader source={lilyEffect} uniforms={uniforms}>
-        <ImageShader
-          image={lilyImages.ring1}
-          x={x}
-          y={y}
-          width={size}
-          height={size}
-          fit="fill"
-          tx="clamp"
-          ty="clamp"
-          sampling={SPRITE_SAMPLING}
-        />
-        <ImageShader
-          image={lilyImages.ring2}
-          x={x}
-          y={y}
-          width={size}
-          height={size}
-          fit="fill"
-          tx="clamp"
-          ty="clamp"
-          sampling={SPRITE_SAMPLING}
-        />
-        <ImageShader
-          image={lilyImages.ring3}
-          x={x}
-          y={y}
-          width={size}
-          height={size}
-          fit="fill"
-          tx="clamp"
-          ty="clamp"
-          sampling={SPRITE_SAMPLING}
-        />
-        <ImageShader
-          image={lilyImages.center}
-          x={x}
-          y={y}
-          width={size}
-          height={size}
-          fit="fill"
-          tx="clamp"
-          ty="clamp"
-          sampling={SPRITE_SAMPLING}
-        />
-      </Shader>
-    </Rect>
+    <>
+      <Rect x={x} y={y} width={size} height={size}>
+        <Shader source={lilyEffect} uniforms={uniforms}>
+          <ImageShader
+            image={lilyImages.ring1}
+            x={x}
+            y={y}
+            width={size}
+            height={size}
+            fit="fill"
+            tx="clamp"
+            ty="clamp"
+            sampling={SPRITE_SAMPLING}
+          />
+          <ImageShader
+            image={lilyImages.ring2}
+            x={x}
+            y={y}
+            width={size}
+            height={size}
+            fit="fill"
+            tx="clamp"
+            ty="clamp"
+            sampling={SPRITE_SAMPLING}
+          />
+          <ImageShader
+            image={lilyImages.ring3}
+            x={x}
+            y={y}
+            width={size}
+            height={size}
+            fit="fill"
+            tx="clamp"
+            ty="clamp"
+            sampling={SPRITE_SAMPLING}
+          />
+          <ImageShader
+            image={lilyImages.center}
+            x={x}
+            y={y}
+            width={size}
+            height={size}
+            fit="fill"
+            tx="clamp"
+            ty="clamp"
+            sampling={SPRITE_SAMPLING}
+          />
+        </Shader>
+      </Rect>
+      {flowerDropSurfaces.map(({ drops, transform }, surfaceIndex) => (
+        <Group key={`flower-drop-surface-${surfaceIndex}`} transform={transform}>
+          {drops.map((drop, dropIndex) => (
+            <Group
+              key={`flower-drop-${surfaceIndex}-${dropIndex}`}
+              transform={[
+                { translateX: drop.x },
+                { translateY: drop.y },
+                { rotate: drop.rotation },
+              ]}
+            >
+              <Image
+                image={drop.image}
+                x={-drop.size / 2}
+                y={-drop.size / 2}
+                width={drop.size}
+                height={drop.size}
+                fit="contain"
+              >
+                <ColorMatrix matrix={getOpacityColorMatrix(drop.opacity)} />
+              </Image>
+            </Group>
+          ))}
+        </Group>
+      ))}
+    </>
   );
 }

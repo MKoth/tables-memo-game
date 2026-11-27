@@ -19,6 +19,7 @@ export function SwampLilyWordSpriteTableLayer({
   const { images } = useSwampThemeAssetsContext();
   const { captureBridge, onWordSpriteMatchSuccess } = useExerciseRuntime();
   const lilyImages = images.lilies;
+  const dropImages = images.drops;
   const ringImages = [
     lilyImages.ring1,
     lilyImages.ring2,
@@ -46,10 +47,20 @@ export function SwampLilyWordSpriteTableLayer({
           | undefined
       }
       renderCellBackground={props => (
-        <CellLily {...props} lilyImages={lilyImages} layer="leaf" />
+        <CellLily
+          {...props}
+          lilyImages={lilyImages}
+          dropImages={dropImages}
+          layer="leaf"
+        />
       )}
       renderCell={props => (
-        <CellLily {...props} lilyImages={lilyImages} layer="flower" />
+        <CellLily
+          {...props}
+          lilyImages={lilyImages}
+          dropImages={dropImages}
+          layer="flower"
+        />
       )}
     />
   );
