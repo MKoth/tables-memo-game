@@ -3,21 +3,19 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSwampThemeAssetsContext } from '../core/providers/SwampThemeAssetsProvider';
 import { useExerciseClock } from '../../../core';
 import { SwampThemeSceneryBackground } from './SwampThemeSceneryBackground';
-import { useDropParticles } from './useDropParticles';
+import { useDropParticles, type SwampDropParticles } from './useDropParticles';
 import { DropLayer } from './DropLayer';
 
-function SwampThemeSceneryComponent({
+function SwampThemeSceneryLayerComponent({
   algaeLayerGeneration,
+  particles,
 }: {
   algaeLayerGeneration?: number;
+  particles: SwampDropParticles;
 }) {
   const { width, height } = useWindowDimensions();
   const { images } = useSwampThemeAssetsContext();
   const clock = useExerciseClock();
-  const particles = useDropParticles({
-    screenBounds: { width, height },
-    clock,
-  });
 
   if (width === 0 || height === 0) {
     return null;
@@ -50,6 +48,20 @@ function SwampThemeSceneryComponent({
   );
 }
 
+function SwampThemeSceneryComponent() {
+  const { width, height } = useWindowDimensions();
+  const clock = useExerciseClock();
+  const particles = useDropParticles({
+    screenBounds: { width, height },
+    clock,
+  });
+
+  return <SwampThemeSceneryLayerComponent particles={particles} />;
+}
+
+export const SwampThemeSceneryLayer = React.memo(
+  SwampThemeSceneryLayerComponent,
+);
 export const SwampThemeScenery = React.memo(SwampThemeSceneryComponent);
 
 const styles = StyleSheet.create({

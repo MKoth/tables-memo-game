@@ -1,8 +1,21 @@
 import React from 'react';
-import { FilterMode, ImageShader, MipmapMode, Rect, Shader, Skia, type SkImage, type SkRuntimeEffect } from '@shopify/react-native-skia';
+import {
+  FilterMode,
+  ImageShader,
+  MipmapMode,
+  Rect,
+  Shader,
+  Skia,
+  type SkImage,
+  type SkRuntimeEffect,
+} from '@shopify/react-native-skia';
 import type { SharedValue } from 'react-native-reanimated';
 import { useDerivedValue } from 'react-native-reanimated';
-import { MAX_RINGS, ROSE_BUD_SKSL, roseBudUniformDefaults } from '../../../shaders/roseBudDeform.sksl';
+import {
+  MAX_RINGS,
+  ROSE_BUD_SKSL,
+  roseBudUniformDefaults,
+} from '../../../shaders/roseBudDeform.sksl';
 import {
   computeRoseFlashUniforms,
   computeRoseHighlightUniforms,
@@ -31,10 +44,18 @@ const SPRITE_SAMPLING = {
   mipmap: MipmapMode.Linear,
 } as const;
 
-const PADDED_RING_RADIUS_MIN = padRingArray(roseBudUniformDefaults.ringRadius.min);
-const PADDED_RING_RADIUS_MAX = padRingArray(roseBudUniformDefaults.ringRadius.max);
-const PADDED_RING_OPACITY_MIN = padRingArray(roseBudUniformDefaults.ringOpacity.min);
-const PADDED_RING_OPACITY_MAX = padRingArray(roseBudUniformDefaults.ringOpacity.max);
+const PADDED_RING_RADIUS_MIN = padRingArray(
+  roseBudUniformDefaults.ringRadius.min,
+);
+const PADDED_RING_RADIUS_MAX = padRingArray(
+  roseBudUniformDefaults.ringRadius.max,
+);
+const PADDED_RING_OPACITY_MIN = padRingArray(
+  roseBudUniformDefaults.ringOpacity.min,
+);
+const PADDED_RING_OPACITY_MAX = padRingArray(
+  roseBudUniformDefaults.ringOpacity.max,
+);
 
 export type CellRoseBudProps = {
   config: FlowerCellConfig;
@@ -51,6 +72,7 @@ export type CellRoseBudProps = {
   roseBudImage: SkImage;
   roseCenterImage: SkImage;
   ringImages: readonly SkImage[];
+  interactionActive?: SharedValue<number>;
   /** Per-slot petal openness (0 closed, 1 open); overrides the scale-derived coefficient. */
   openness?: SharedValue<number[]>;
 };
@@ -102,8 +124,12 @@ export function CellRoseBud({
       clickFlash.flashActive === 1
         ? clickFlash
         : highlightTint != null
-          ? computeRoseHighlightUniforms(clock.value, highlightTint, TINT_FLASH_MS)
-          : clickFlash;
+        ? computeRoseHighlightUniforms(
+            clock.value,
+            highlightTint,
+            TINT_FLASH_MS,
+          )
+        : clickFlash;
     const ringRotations = computeRoseRingRotations(coefficient);
 
     return {

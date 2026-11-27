@@ -6,6 +6,11 @@ import { DEFAULT_TRANSLATION_DISPLAY_MS } from '../../flower-garden/carrier/Flow
 import type { FlowerWordSpriteTableLayerController } from '../../flower-garden/carrier/FlowerGardenWordSpriteTableLayer/types';
 import { CellLily } from './CellLily';
 import { useSwampThemeAssetsContext } from '../core/providers/SwampThemeAssetsProvider';
+import type { SwampDropParticles } from '../scenery/useDropParticles';
+
+type SwampLilyWordSpriteTableLayerProps = ThemeWordSpriteTableLayerProps & {
+  dropParticles: SwampDropParticles;
+};
 
 export function SwampLilyWordSpriteTableLayer({
   table,
@@ -15,7 +20,8 @@ export function SwampLilyWordSpriteTableLayer({
   highlightedCellIndex = -1,
   extraRevealedBodyIndices,
   controllerRef,
-}: ThemeWordSpriteTableLayerProps) {
+  dropParticles,
+}: SwampLilyWordSpriteTableLayerProps) {
   const { images } = useSwampThemeAssetsContext();
   const { captureBridge, onWordSpriteMatchSuccess } = useExerciseRuntime();
   const lilyImages = images.lilies;
@@ -51,6 +57,7 @@ export function SwampLilyWordSpriteTableLayer({
           {...props}
           lilyImages={lilyImages}
           dropImages={dropImages}
+          dropParticles={dropParticles}
           layer="leaf"
         />
       )}
@@ -59,6 +66,7 @@ export function SwampLilyWordSpriteTableLayer({
           {...props}
           lilyImages={lilyImages}
           dropImages={dropImages}
+          dropParticles={dropParticles}
           layer="flower"
         />
       )}

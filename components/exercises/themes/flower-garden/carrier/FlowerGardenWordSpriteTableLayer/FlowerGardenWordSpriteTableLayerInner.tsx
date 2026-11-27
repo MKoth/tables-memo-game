@@ -8,7 +8,11 @@ import React, {
 } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Canvas, matchFont } from '@shopify/react-native-skia';
-import { runOnUI, useSharedValue } from 'react-native-reanimated';
+import {
+  runOnUI,
+  useDerivedValue,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useExerciseLayout } from '../../../../core';
 import { useExerciseRuntime } from '../../../../core';
@@ -305,6 +309,9 @@ export function FlowerGardenWordSpriteTableLayerInner({
   const lastLayoutTs = useSharedValue(-1);
   const biasCoastPending = useSharedValue(0);
   const isBiasCoasting = useSharedValue(0);
+  const interactionActive = useDerivedValue<number>(() =>
+    isDragging.value || isBiasCoasting.value ? 1 : 0,
+  );
   const tintFlashPreset = useSharedValue<number[]>([]);
   const tintFlashUntil = useSharedValue<number[]>([]);
 
@@ -503,6 +510,7 @@ export function FlowerGardenWordSpriteTableLayerInner({
               roseBudImage,
               roseCenterImage,
               ringImages,
+              interactionActive,
             };
             return (
               <React.Fragment key={`${config.key}-background`}>

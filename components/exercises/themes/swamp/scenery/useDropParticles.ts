@@ -171,3 +171,5 @@ export function useDropParticles(config: DropParticleConfig) {
     waveDecay: DROP_WAVE_DECAY,
   };
 }
+
+export type SwampDropParticles = ReturnType<typeof useDropParticles>;

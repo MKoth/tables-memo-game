@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Atlas,
   ColorMatrix,
   FilterMode,
   Group,
@@ -15,6 +16,8 @@ import { useDerivedValue } from 'react-native-reanimated';
 import type { CellRoseBudProps } from '../../flower-garden/carrier/FlowerGardenWordSpriteTableLayer/components/CellRoseBud';
 import { SWAMP_LILY_SKSL } from '../shaders/swampLily.sksl';
 import type { SwampThemeImages } from '../core/assets/swampThemeAssets';
+import type { SwampDropParticles } from '../scenery/useDropParticles';
+import { computeLilyOscillation } from './lilyOscillation';
 
 const LILY_HUES = [
   [1, 0.42, 0.66],
@@ -32,6 +35,7 @@ const OPEN_CENTER_SCALE = 0.6;
 const CENTER_BULGE_MAX = 0.8;
 const LEAF_SIZE_SCALE_MIN = 0.88;
 const LEAF_SIZE_SCALE_MAX = 1.68;
+const LEAF_SWAY_AMPLITUDE_SCALE = 0.5;
 const LEAF_DROP_COUNT_MIN = 6;
 const LEAF_DROP_COUNT_MAX = 8;
 const LEAF_DROP_OPACITY_MIN = 0.38;
@@ -57,6 +61,15 @@ const SPRITE_SAMPLING = {
   mipmap: MipmapMode.Linear,
 } as const;
 
+type LilyDrop = {
+  variantIndex: number;
+  x: number;
+  y: number;
+  size: number;
+  rotation: number;
+  opacity: number;
+};
+
 const compiledLilyEffect = Skia.RuntimeEffect.Make(SWAMP_LILY_SKSL);
 
 if (compiledLilyEffect == null) {
@@ -68,6 +81,7 @@ const lilyEffect = compiledLilyEffect;
 export type CellLilyProps = CellRoseBudProps & {
   lilyImages: SwampThemeImages['lilies'];
   dropImages: SwampThemeImages['drops'];
+  dropParticles: SwampDropParticles;
   layer?: 'leaf' | 'flower';
 };
 
@@ -101,15 +115,6 @@ function getRandomSignedAngle(
   return (direction * degrees * Math.PI) / 180;
 }
 
-function getOpacityColorMatrix(opacity: number) {
-  return [
-    1, 0, 0, 0, 0,
-    0, 1, 0, 0, 0,
-    0, 0, 1, 0, 0,
-    0, 0, 0, opacity, 0,
-  ];
-}
-
 function getLeafAssignment(index: number, leaves: readonly SkImage[]) {
   const variantIndex = Math.floor(getStableRandom(index, 11) * leaves.length);
   const sizeFraction = getStableRandom(index, 37);
@@ -121,10 +126,26 @@ function getLeafAssignment(index: number, leaves: readonly SkImage[]) {
   return {
     image: leaves[variantIndex] ?? leaves[0]!,
     colorMatrix: [
-      tint[0] * brightness, 0, 0, 0, 0,
-      0, tint[1] * brightness, 0, 0, 0,
-      0, 0, tint[2] * brightness, 0, 0,
-      0, 0, 0, 1, 0,
+      tint[0] * brightness,
+      0,
+      0,
+      0,
+      0,
+      0,
+      tint[1] * brightness,
+      0,
+      0,
+      0,
+      0,
+      0,
+      tint[2] * brightness,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
     ],
     sizeScale:
       LEAF_SIZE_SCALE_MIN +
@@ -158,11 +179,11 @@ function getLeafDrops(
     );
 
     return {
-      image: dropImages[imageIndex] ?? dropImages[0]!,
       x: Math.cos(angle) * radius * leafSize,
       y: Math.sin(angle) * radius * leafSize,
       size,
       rotation: getRandomAngle(index, salt + 4),
+      variantIndex: imageIndex,
       opacity:
         LEAF_DROP_OPACITY_MIN +
         getStableRandom(index, salt + 5) *
@@ -197,7 +218,7 @@ function getFlowerDrops(
     );
 
     return {
-      image: dropImages[imageIndex] ?? dropImages[0]!,
+      variantIndex: imageIndex,
       x: Math.cos(angle) * radius * bellSize,
       y: Math.sin(angle) * radius * bellSize,
       size,
@@ -210,17 +231,107 @@ function getFlowerDrops(
   });
 }
 
-export function CellLily({
+function createDropAtlasBatches(
+  drops: readonly LilyDrop[],
+  dropImages: readonly SkImage[],
+) {
+  return dropImages.flatMap((image, variantIndex) => {
+    const variantDrops = drops.filter(
+      drop => drop.variantIndex === variantIndex,
+    );
+    if (variantDrops.length === 0) {
+      return [];
+    }
+
+    const imageWidth = image.width();
+    const imageHeight = image.height();
+    return [
+      {
+        key: `drop-atlas-${variantIndex}`,
+        image,
+        sprites: variantDrops.map(() =>
+          Skia.XYWHRect(0, 0, imageWidth, imageHeight),
+        ),
+        transforms: variantDrops.map(drop => {
+          const scale = drop.size / imageWidth;
+          const cosine = Math.cos(drop.rotation) * scale;
+          const sine = Math.sin(drop.rotation) * scale;
+          return Skia.RSXform(
+            cosine,
+            sine,
+            drop.x - (cosine * imageWidth - sine * imageHeight) / 2,
+            drop.y - (sine * imageWidth + cosine * imageHeight) / 2,
+          );
+        }),
+        colors: variantDrops.map(drop =>
+          Skia.Color(`rgba(255, 255, 255, ${drop.opacity})`),
+        ),
+      },
+    ];
+  });
+}
+
+function DropAtlasBatch({
+  batch,
+}: {
+  batch: ReturnType<typeof createDropAtlasBatches>[number];
+}) {
+  return (
+    <Atlas
+      image={batch.image}
+      sprites={batch.sprites}
+      transforms={batch.transforms}
+      colors={batch.colors}
+      colorBlendMode="modulate"
+      sampling={SPRITE_SAMPLING}
+    />
+  );
+}
+
+function useLilyOscillation({
   config,
-  highlightTint,
+  layoutX,
+  layoutY,
+  clock,
+  dropParticles,
+  interactionActive,
+}: Pick<
+  CellLilyProps,
+  | 'config'
+  | 'layoutX'
+  | 'layoutY'
+  | 'clock'
+  | 'dropParticles'
+  | 'interactionActive'
+>) {
+  const index = config.index;
+  return useDerivedValue(() =>
+    computeLilyOscillation(
+      layoutX.value[index] ?? 0,
+      layoutY.value[index] ?? 0,
+      dropParticles.waveCenters.value,
+      dropParticles.waveRadii.value,
+      dropParticles.waveStrengths.value,
+      dropParticles.waveCount.value,
+      dropParticles.waveDecay,
+      (interactionActive?.value ?? 0) > 0,
+      clock.value / 1000,
+    ),
+  );
+}
+
+function CellLilyLeaf({
+  config,
   layoutX,
   layoutY,
   layoutScale,
   layoutScaleMin,
   layoutScaleMax,
+  clock,
   lilyImages,
   dropImages,
-  layer = 'flower',
+  dropParticles,
+  interactionActive,
 }: CellLilyProps) {
   const index = config.index;
   const leaves = [
@@ -240,6 +351,73 @@ export function CellLily({
     LEAF_ZOOM_ROTATION_MIN_DEGREES,
     LEAF_ZOOM_ROTATION_MAX_DEGREES,
   );
+  const lilyOscillation = useLilyOscillation({
+    config,
+    layoutX,
+    layoutY,
+    clock,
+    dropParticles,
+    interactionActive,
+  });
+
+  const leafTransform = useDerivedValue(() => {
+    const scale = layoutScale.value[index] ?? 1;
+    const min = layoutScaleMin.value[index] ?? 0;
+    const max = layoutScaleMax.value[index] ?? min;
+    const range = max - min;
+    const openness =
+      range > 1e-6 ? Math.max(0, Math.min(1, (scale - min) / range)) : 0;
+    return [
+      {
+        translateX:
+          (layoutX.value[index] ?? 0) +
+          lilyOscillation.value.offsetX * LEAF_SWAY_AMPLITUDE_SCALE,
+      },
+      {
+        translateY:
+          (layoutY.value[index] ?? 0) +
+          lilyOscillation.value.offsetY * LEAF_SWAY_AMPLITUDE_SCALE,
+      },
+      { rotate: leafBaseRotation + openness * leafZoomRotation },
+    ];
+  });
+
+  return (
+    <Group transform={leafTransform}>
+      <Image
+        image={leaf.image}
+        x={-leafSize / 2}
+        y={-leafSize / 2}
+        width={leafSize}
+        height={leafSize}
+        fit="contain"
+      >
+        <ColorMatrix matrix={leaf.colorMatrix} />
+      </Image>
+      {createDropAtlasBatches(leafDrops, Object.values(dropImages)).map(
+        batch => (
+          <DropAtlasBatch key={batch.key} batch={batch} />
+        ),
+      )}
+    </Group>
+  );
+}
+
+function CellLilyFlower({
+  config,
+  highlightTint,
+  layoutX,
+  layoutY,
+  layoutScale,
+  layoutScaleMin,
+  layoutScaleMax,
+  clock,
+  lilyImages,
+  dropImages,
+  dropParticles,
+  interactionActive,
+}: CellLilyProps) {
+  const index = config.index;
   const ringRotationRates = [
     getRandomSignedRotation(index, 211, MAX_RING_ROTATION_RATES[0]),
     getRandomSignedRotation(index, 433, MAX_RING_ROTATION_RATES[1]),
@@ -253,6 +431,15 @@ export function CellLily({
   const hue =
     highlightTint ?? LILY_HUES[Math.abs(index * 17 + 3) % LILY_HUES.length]!;
 
+  const lilyOscillation = useLilyOscillation({
+    config,
+    layoutX,
+    layoutY,
+    clock,
+    dropParticles,
+    interactionActive,
+  });
+
   const uniforms = useDerivedValue(() => {
     const scale = layoutScale.value[index] ?? 1;
     const centerX = layoutX.value[index] ?? 0;
@@ -265,8 +452,8 @@ export function CellLily({
       range > 1e-6 ? Math.max(0, Math.min(1, (scale - min) / range)) : 0;
 
     return {
-      x: centerX - size / 2,
-      y: centerY - size / 2,
+      x: centerX - size / 2 + lilyOscillation.value.offsetX,
+      y: centerY - size / 2 + lilyOscillation.value.offsetY,
       size,
       flowerScale:
         CLOSED_FLOWER_SCALE +
@@ -314,8 +501,13 @@ export function CellLily({
     ];
   });
   const centerDropTransform = useDerivedValue(() => {
-    const { x: left, y: top, size, centerRotation, centerScale } =
-      uniforms.value;
+    const {
+      x: left,
+      y: top,
+      size,
+      centerRotation,
+      centerScale,
+    } = uniforms.value;
     return [
       { translateX: left + size / 2 },
       { translateY: top + size / 2 },
@@ -327,72 +519,42 @@ export function CellLily({
   const x = useDerivedValue(() => uniforms.value.x);
   const y = useDerivedValue(() => uniforms.value.y);
   const size = useDerivedValue(() => uniforms.value.size);
-  const leafTransform = useDerivedValue(() => {
-    const scale = layoutScale.value[index] ?? 1;
-    const min = layoutScaleMin.value[index] ?? 0;
-    const max = layoutScaleMax.value[index] ?? min;
-    const range = max - min;
-    const openness =
-      range > 1e-6 ? Math.max(0, Math.min(1, (scale - min) / range)) : 0;
-    return [
-      { translateX: layoutX.value[index] ?? 0 },
-      { translateY: layoutY.value[index] ?? 0 },
-      { rotate: leafBaseRotation + openness * leafZoomRotation },
-    ];
-  });
-
-  if (layer === 'leaf') {
-    return (
-      <Group transform={leafTransform}>
-        <Image
-          image={leaf.image}
-          x={-leafSize / 2}
-          y={-leafSize / 2}
-          width={leafSize}
-          height={leafSize}
-          fit="contain"
-        >
-          <ColorMatrix matrix={leaf.colorMatrix} />
-        </Image>
-        {leafDrops.map((drop, dropIndex) => (
-          <Group
-            key={`leaf-drop-${dropIndex}`}
-            opacity={drop.opacity}
-            transform={[
-              { translateX: drop.x },
-              { translateY: drop.y },
-              { rotate: drop.rotation },
-            ]}
-          >
-            <Image
-              image={drop.image}
-              x={-drop.size / 2}
-              y={-drop.size / 2}
-              width={drop.size}
-              height={drop.size}
-              fit="contain"
-            />
-          </Group>
-        ))}
-      </Group>
-    );
-  }
 
   const flowerDropSurfaces = [
     {
-      drops: getFlowerDrops(index, config.bellSize, Object.values(dropImages), 0),
+      drops: getFlowerDrops(
+        index,
+        config.bellSize,
+        Object.values(dropImages),
+        0,
+      ),
       transform: ring1DropTransform,
     },
     {
-      drops: getFlowerDrops(index, config.bellSize, Object.values(dropImages), 1),
+      drops: getFlowerDrops(
+        index,
+        config.bellSize,
+        Object.values(dropImages),
+        1,
+      ),
       transform: ring2DropTransform,
     },
     {
-      drops: getFlowerDrops(index, config.bellSize, Object.values(dropImages), 2),
+      drops: getFlowerDrops(
+        index,
+        config.bellSize,
+        Object.values(dropImages),
+        2,
+      ),
       transform: ring3DropTransform,
     },
     {
-      drops: getFlowerDrops(index, config.bellSize, Object.values(dropImages), 3),
+      drops: getFlowerDrops(
+        index,
+        config.bellSize,
+        Object.values(dropImages),
+        3,
+      ),
       transform: centerDropTransform,
     },
   ];
@@ -448,30 +610,28 @@ export function CellLily({
         </Shader>
       </Rect>
       {flowerDropSurfaces.map(({ drops, transform }, surfaceIndex) => (
-        <Group key={`flower-drop-surface-${surfaceIndex}`} transform={transform}>
-          {drops.map((drop, dropIndex) => (
-            <Group
-              key={`flower-drop-${surfaceIndex}-${dropIndex}`}
-              transform={[
-                { translateX: drop.x },
-                { translateY: drop.y },
-                { rotate: drop.rotation },
-              ]}
-            >
-              <Image
-                image={drop.image}
-                x={-drop.size / 2}
-                y={-drop.size / 2}
-                width={drop.size}
-                height={drop.size}
-                fit="contain"
-              >
-                <ColorMatrix matrix={getOpacityColorMatrix(drop.opacity)} />
-              </Image>
-            </Group>
-          ))}
+        <Group
+          key={`flower-drop-surface-${surfaceIndex}`}
+          transform={transform}
+        >
+          {createDropAtlasBatches(drops, Object.values(dropImages)).map(
+            batch => (
+              <DropAtlasBatch
+                key={`surface-${surfaceIndex}-${batch.key}`}
+                batch={batch}
+              />
+            ),
+          )}
         </Group>
       ))}
     </>
+  );
+}
+
+export function CellLily(props: CellLilyProps) {
+  return props.layer === 'leaf' ? (
+    <CellLilyLeaf {...props} />
+  ) : (
+    <CellLilyFlower {...props} />
   );
 }
