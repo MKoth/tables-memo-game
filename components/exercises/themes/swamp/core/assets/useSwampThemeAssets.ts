@@ -53,6 +53,7 @@ async function loadPriorityImages(
     lilies?: SwampThemeImages['lilies'];
     goldfish?: SkImage;
     goldfishBlankMask?: SkImage;
+    algaeBubble?: SkImage;
   }) => void,
 ): Promise<{
   seafloor: SkImage;
@@ -62,6 +63,7 @@ async function loadPriorityImages(
   lilies: SwampThemeImages['lilies'];
   goldfish: SkImage;
   goldfishBlankMask: SkImage;
+  algaeBubble: SkImage;
 }> {
   const track = (source: number) => loadTrackedImage(source, onImageLoaded);
 
@@ -126,8 +128,12 @@ async function loadPriorityImages(
     onPartial({ goldfishBlankMask });
     return goldfishBlankMask;
   });
+  const algaeBubblePromise = track(SWAMP_IMAGE_ASSETS.algaeBubble).then(algaeBubble => {
+    onPartial({ algaeBubble });
+    return algaeBubble;
+  });
 
-  const [seafloor, stones, algae, drops, lilies, goldfish, goldfishBlankMask] = await Promise.all([
+  const [seafloor, stones, algae, drops, lilies, goldfish, goldfishBlankMask, algaeBubble] = await Promise.all([
     seafloorPromise,
     stonesPromise,
     algaePromise,
@@ -135,9 +141,10 @@ async function loadPriorityImages(
     liliesPromise,
     goldfishPromise,
     goldfishBlankMaskPromise,
+    algaeBubblePromise,
   ]);
 
-  return { seafloor, stones, algae, drops, lilies, goldfish, goldfishBlankMask };
+  return { seafloor, stones, algae, drops, lilies, goldfish, goldfishBlankMask, algaeBubble };
 }
 
 export function useSwampThemeAssets(): SwampThemeAssets {
@@ -221,6 +228,7 @@ export function useSwampThemeAssets(): SwampThemeAssets {
             lilies: priority.lilies,
             goldfish: priority.goldfish,
             goldfishBlankMask: priority.goldfishBlankMask,
+            algaeBubble: priority.algaeBubble,
           },
         });
       } catch (error) {

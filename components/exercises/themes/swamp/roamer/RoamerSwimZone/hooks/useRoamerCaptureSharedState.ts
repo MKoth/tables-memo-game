@@ -11,6 +11,7 @@ export function useRoamerCaptureSharedState(initialWidth: number) {
     captureState: import('../../simulation/captureTypes').RoamerCaptureSharedState;
   } | null>(null);
   const capturedFishIndexSv = useSharedValue(-1);
+  const sourceHiddenFishIndexSv = useSharedValue(-1);
   const captureOriginXSv = useSharedValue(0);
   const captureOriginYSv = useSharedValue(0);
   const escapeActiveSv = useSharedValue(false);
@@ -34,6 +35,7 @@ export function useRoamerCaptureSharedState(initialWidth: number) {
 
   return {
     capturedFishIndexSv,
+    sourceHiddenFishIndexSv,
     captureOriginXSv,
     captureOriginYSv,
     escapeActiveSv,

@@ -67,6 +67,9 @@ export function useSimFrameLoop(
 
   const cellHead = useSharedValue<number[]>([]);
   const fishNext = useSharedValue<number[]>([]);
+  // TEMP-DIAG
+  const diagTick = useSharedValue(0);
+  const diagLastPhase = useSharedValue(-999);
 
   useEffect(() => {
     cellHead.value = new Array(cellCount).fill(-1);
@@ -213,6 +216,24 @@ export function useSimFrameLoop(
               bubbleRadius,
               ROAMER_FISH_BODY_INSET,
             );
+          } else {
+            advanceFishCosmetics(fishRuntime, dt);
+          }
+
+          // TEMP-DIAG
+          diagTick.value += 1;
+          if (
+            bubblePhase !== diagLastPhase.value ||
+            diagTick.value % 120 === 0
+          ) {
+            diagLastPhase.value = bubblePhase;
+            const driven =
+              bubblePhase === BubblePhase.Enter ||
+              bubblePhase === BubblePhase.Idle ||
+              bubblePhase === BubblePhase.Burst;
+            console.log(
+              `[ROAMER-DIAG] t=${Date.now()%100000} sim captured=${fishIndex} phase=${bubblePhase}${driven ? '' : ' NO-DRIVE'} enter=${captureState.enterProgress.value.toFixed(2)} dt=${dt.toFixed(3)} fish=(${fishRuntime.x.value.toFixed(0)},${fishRuntime.y.value.toFixed(0)}) bubble=(${bubbleCenterX.toFixed(0)},${bubbleCenterY.toFixed(0)}) d=${bubble.diameter.toFixed(0)} vT=${bubble.captureVisualT.toFixed(2)}`,
+            );
           }
 
           pos[fishIndex * 2] = fishRuntime.x.value;
@@ -308,6 +329,8 @@ export function useSimFrameLoop(
       sharedPositions,
       cellHead,
       fishNext,
+      diagTick,
+      diagLastPhase,
       cellCount,
       fishCount,
       captureState,

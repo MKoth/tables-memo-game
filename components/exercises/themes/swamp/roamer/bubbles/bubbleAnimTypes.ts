@@ -43,4 +43,5 @@ export type UseBubbleAnimationResult = {
   phase: import('react-native-reanimated').SharedValue<number>;
   enterProgress: import('react-native-reanimated').SharedValue<number>;
   startBurst: (intent?: BurstIntentValue) => void;
+  startCapture: (originX: number, originY: number) => void;
 };

@@ -25,11 +25,12 @@ export function useBubbleAnimation(
   onDismiss: (intent: BurstIntentValue) => void,
   enabled = true,
   onBurstCompleteWorklet?: () => void,
+  startOnEnable = true,
 ): UseBubbleAnimationResult {
   const enterProgress = useSharedValue(0);
   const burstProgress = useSharedValue(0);
   const burstIntent = useSharedValue<BurstIntentValue>(BurstIntent.Release);
-  const phase = useSharedValue<number>(enabled ? BubblePhase.Enter : BubblePhase.None);
+  const phase = useSharedValue<number>(BubblePhase.None);
   const configSv = useSharedValue(config);
 
   useLayoutEffect(() => {
@@ -46,6 +47,10 @@ export function useBubbleAnimation(
   );
 
   useEffect(() => {
+    if (enabled && !startOnEnable) {
+      return;
+    }
+
     cancelAnimation(enterProgress);
     cancelAnimation(burstProgress);
 
@@ -59,7 +64,6 @@ export function useBubbleAnimation(
     enterProgress.value = 0;
     burstProgress.value = 0;
     phase.value = BubblePhase.Enter;
-
     enterProgress.value = withTiming(
       1,
       { duration: BUBBLE_ENTER_DURATION_MS, easing: Easing.out(Easing.cubic) },
@@ -74,7 +78,28 @@ export function useBubbleAnimation(
       cancelAnimation(enterProgress);
       cancelAnimation(burstProgress);
     };
-  }, [enabled, enterProgress, burstProgress, phase]);
+  }, [enabled, enterProgress, burstProgress, phase, startOnEnable]);
+
+  const startCapture = useCallback(
+    (originX: number, originY: number) => {
+      cancelAnimation(enterProgress);
+      cancelAnimation(burstProgress);
+      configSv.value = { ...configSv.value, originX, originY };
+      enterProgress.value = 0;
+      burstProgress.value = 0;
+      phase.value = BubblePhase.Enter;
+      enterProgress.value = withTiming(
+        1,
+        { duration: BUBBLE_ENTER_DURATION_MS, easing: Easing.out(Easing.cubic) },
+        finished => {
+          if (finished) {
+            phase.value = BubblePhase.Idle;
+          }
+        },
+      );
+    },
+    [burstProgress, configSv, enterProgress, phase],
+  );
 
   const startBurst = useCallback(
     (intent: BurstIntentValue = BurstIntent.Release) => {
@@ -102,7 +127,7 @@ export function useBubbleAnimation(
     [burstIntent, burstProgress, onBurstCompleteWorklet, onDismiss, phase],
   );
 
-  return { anim, phase, enterProgress, startBurst };
+  return { anim, phase, enterProgress, startBurst, startCapture };
 }
 
 export {

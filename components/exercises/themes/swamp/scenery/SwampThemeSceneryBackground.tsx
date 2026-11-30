@@ -18,7 +18,9 @@ type SwampThemeSceneryBackgroundProps = {
   algaeImages: SwampThemeImages['algae'] | null;
   goldfishImage?: SkImage;
   goldfishBlankMask?: SkImage;
-  goldfishCount?: number;
+  algaeBubbleImage?: SkImage;
+  goldfishWords?: string[];
+  goldfishInteractive?: boolean;
   width: number;
   height: number;
   clock: SharedValue<number>;
@@ -32,7 +34,9 @@ function SwampDecorScatter({
   algaeImages,
   goldfishImage,
   goldfishBlankMask,
-  goldfishCount,
+  algaeBubbleImage,
+  goldfishWords,
+  goldfishInteractive,
   width,
   height,
   clock,
@@ -50,7 +54,9 @@ function SwampDecorScatter({
   algaeImages: SwampThemeImages['algae'];
   goldfishImage?: SkImage;
   goldfishBlankMask?: SkImage;
-  goldfishCount?: number;
+  algaeBubbleImage?: SkImage;
+  goldfishWords?: string[];
+  goldfishInteractive?: boolean;
   width: number;
   height: number;
   clock: SharedValue<number>;
@@ -101,12 +107,15 @@ function SwampDecorScatter({
       )}
       {goldfishImage != null &&
         goldfishBlankMask != null &&
-        goldfishCount != null &&
-        goldfishCount > 0 && (
+        algaeBubbleImage != null &&
+        goldfishWords != null &&
+        goldfishWords.length > 0 && (
           <GoldfishRoamerLayer
             image={goldfishImage}
             blankMask={goldfishBlankMask}
-            fishCount={goldfishCount}
+            bubbleImage={algaeBubbleImage}
+            words={goldfishWords}
+            interactive={goldfishInteractive}
           />
       )}
       {showAlgae && (
@@ -135,7 +144,9 @@ export function SwampThemeSceneryBackground({
   algaeImages,
   goldfishImage,
   goldfishBlankMask,
-  goldfishCount,
+  algaeBubbleImage,
+  goldfishWords,
+  goldfishInteractive,
   width,
   height,
   clock,
@@ -147,7 +158,7 @@ export function SwampThemeSceneryBackground({
   const showAlgae = algaeImages != null;
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <SwampThemeFloorCanvas
         image={seafloorImage}
         width={width}
@@ -168,7 +179,9 @@ export function SwampThemeSceneryBackground({
             algaeImages={algaeImages}
             goldfishImage={goldfishImage}
             goldfishBlankMask={goldfishBlankMask}
-            goldfishCount={goldfishCount}
+            algaeBubbleImage={algaeBubbleImage}
+            goldfishWords={goldfishWords}
+            goldfishInteractive={goldfishInteractive}
             width={width}
             height={height}
             clock={clock}

@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { spanishPresentTable2Plural } from '../../../../data/tableData';
+import { getTableBodyWords, spanishPresentTable2Plural } from '../../../../data/tableData';
 import { SwampThemeSceneryLayer } from './scenery/SwampThemeScenery';
 import {
   ExerciseClockProvider,
@@ -10,7 +10,7 @@ import {
   useExerciseStore,
 } from '../../core';
 import { ExerciseShell } from '../../shared';
-import { ExerciseCornerControls } from '../../ui';
+import { CaptureOverlay, ExerciseCornerControls } from '../../ui';
 import { SwampLilyWordSpriteTableLayer } from './carrier/SwampLilyWordSpriteTableLayer';
 import { useDropParticles } from './scenery/useDropParticles';
 
@@ -19,6 +19,7 @@ const ALGAE_LAYER_REMOUNT_DELAY_MS = 0;
 
 function SwampThemeExerciseContent() {
   const table = spanishPresentTable2Plural;
+  const goldfishWords = useMemo(() => getTableBodyWords(table), [table]);
   const tutorialStep = useExerciseStore(state => state.tutorialStep);
   const tutorialActive = tutorialStep !== 'idle';
   const [algaeLayerGeneration, setAlgaeLayerGeneration] = useState(0);
@@ -37,6 +38,7 @@ function SwampThemeExerciseContent() {
       <ExerciseClockProvider>
         <SwampThemeExerciseScene
           table={table}
+          goldfishWords={goldfishWords}
           tutorialActive={tutorialActive}
           algaeLayerGeneration={algaeLayerGeneration}
         />
@@ -47,10 +49,12 @@ function SwampThemeExerciseContent() {
 
 function SwampThemeExerciseScene({
   table,
+  goldfishWords,
   tutorialActive,
   algaeLayerGeneration,
 }: {
   table: typeof spanishPresentTable2Plural;
+  goldfishWords: string[];
   tutorialActive: boolean;
   algaeLayerGeneration: number;
 }) {
@@ -66,8 +70,10 @@ function SwampThemeExerciseScene({
       <SwampThemeSceneryLayer
         algaeLayerGeneration={algaeLayerGeneration}
         particles={dropParticles}
-        goldfishCount={table.body.flat().length}
+        goldfishWords={goldfishWords}
+        goldfishInteractive={!tutorialActive}
       />
+      <CaptureOverlay />
       <View style={styles.wordSpriteLayer} pointerEvents="box-none">
         <SwampLilyWordSpriteTableLayer
           table={table}

@@ -39,13 +39,17 @@ export const BUBBLE_SPAWN_OFFSET_Y = 0.55;
 
 export { ROAMER_FISH_LENGTH } from '../config/roamerInstanceConfig';
 
-export const BUBBLE_IDLE_OPACITY = defaults.opacity;
+export const BUBBLE_IDLE_OPACITY = 0.68;
 
 /** More opaque bubbles for the word-transformation exercise only. */
 export const WORD_TRANSFORMATION_BUBBLE_OPACITY = 0.78;
 
 export const BUBBLE_FISH_SCALE = 1.22;
 export const BUBBLE_SHADOW_OFFSET_MULT = 1.6;
+/** Delay from capture arm to pool->clone swap (pre-Idle, ms). */
+export const BUBBLE_SWAP_DELAY_MS = 400;
+/** Pool->clone cross-dissolve + growth duration (ms). */
+export const BUBBLE_SWAP_FADE_MS = 350;
 export const BUBBLE_FISH_CLIP_INSET = 0.08;
 /** Inward margin from the visible bubble edge (fraction of bubble radius). */
 export const BUBBLE_FISH_SWIM_MARGIN_RATIO = 0.00;

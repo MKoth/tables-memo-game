@@ -28,6 +28,7 @@ export type RoamerFishLayerProps = {
   onFishSelect?: (word: string, fishIndex: number, originX: number, originY: number) => void;
   escapeActive?: SharedValue<boolean>;
   capturedFishIndexSv?: SharedValue<number>;
+  sourceHiddenFishIndexSv: SharedValue<number>;
 };
 
 export function RoamerFishLayer({
@@ -41,6 +42,7 @@ export function RoamerFishLayer({
   onFishSelect,
   escapeActive,
   capturedFishIndexSv,
+  sourceHiddenFishIndexSv,
 }: RoamerFishLayerProps) {
   const {
     runtimeEntries,
@@ -71,6 +73,7 @@ export function RoamerFishLayer({
     roamerCount,
     hitRadius,
     eliminatedSv,
+    sourceHiddenFishIndexSv,
     swimZoneLeft,
     swimZoneTop,
     onFishSelect: handleFishSelect,

@@ -3,6 +3,7 @@ import type { SkImage } from '@shopify/react-native-skia';
 export const SWAMP_IMAGE_ASSETS = {
   goldfish: require('../../../../../../assets/images/swamp_theme/goldfish/goldfish.png'),
   goldfishBlankMask: require('../../../../../../assets/images/swamp_theme/goldfish/blank-mask.png'),
+  algaeBubble: require('../../../../../../assets/images/swamp_theme/bubble/algae-bubble-top.png'),
   seafloor: require('../../../../../../assets/images/swamp_theme/seafloor/swampbottom.png'),
   stones: {
     1: require('../../../../../../assets/images/swamp_theme/stones/swamp_stone1.png'),
@@ -65,6 +66,7 @@ export type LilyAssetKey = keyof typeof SWAMP_IMAGE_ASSETS.lillies;
 export type SwampThemeImages = {
   goldfish: SkImage;
   goldfishBlankMask: SkImage;
+  algaeBubble: SkImage;
   seafloor: SkImage;
   stones: Record<StoneVariant, SkImage>;
   algae: Record<AlgaeVariant, SkImage>;
@@ -130,7 +132,7 @@ export const SWAMP_LILY_SOURCES: Array<[LilyAssetKey, number]> = [
 ];
 
 export const SWAMP_IMAGE_COUNT =
-  3 +
+  4 +
   SWAMP_STONE_SOURCES.length +
   SWAMP_ALGAE_SOURCES.length +
   SWAMP_DROP_SOURCES.length +

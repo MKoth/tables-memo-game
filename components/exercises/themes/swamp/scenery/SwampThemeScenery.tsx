@@ -9,11 +9,13 @@ import { DropLayer } from './DropLayer';
 function SwampThemeSceneryLayerComponent({
   algaeLayerGeneration,
   particles,
-  goldfishCount,
+  goldfishWords,
+  goldfishInteractive,
 }: {
   algaeLayerGeneration?: number;
   particles: SwampDropParticles;
-  goldfishCount?: number;
+  goldfishWords?: string[];
+  goldfishInteractive?: boolean;
 }) {
   const { width, height } = useWindowDimensions();
   const { images } = useSwampThemeAssetsContext();
@@ -25,14 +27,16 @@ function SwampThemeSceneryLayerComponent({
 
   return (
     <>
-      <View style={styles.container} pointerEvents="none">
+      <View style={styles.container} pointerEvents="box-none">
         <SwampThemeSceneryBackground
           seafloorImage={images.seafloor}
           stoneImages={images.stones}
           algaeImages={images.algae}
           goldfishImage={images.goldfish}
           goldfishBlankMask={images.goldfishBlankMask}
-          goldfishCount={goldfishCount}
+          algaeBubbleImage={images.algaeBubble}
+          goldfishWords={goldfishWords}
+          goldfishInteractive={goldfishInteractive}
           width={width}
           height={height}
           clock={clock}
