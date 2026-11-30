@@ -3,6 +3,15 @@ import { MAX_SCATTER_VARIANTS, type ScatterConfig, type ScatterTint } from './ty
 
 const MAX_PLACEMENT_ATTEMPTS = 300;
 
+export type VerticalBand = {
+  /** Top edge as a fraction of screen height (0 = top, 1 = bottom). */
+  from: number;
+  /** Bottom edge as a fraction of screen height. */
+  to: number;
+  /** Relative selection weight — higher packs more sprites into the band. */
+  weight: number;
+};
+
 export type GenerateScatterInput = {
   screenWidth: number;
   screenHeight: number;
@@ -29,6 +38,12 @@ export type GenerateScatterInput = {
   shadowScale: number;
   shadowOpacity: number;
   shadowColor: ScatterTint;
+  /**
+   * Optional vertical bands biasing where sprites land.
+   * A band is picked per sprite proportional to its weight, then y is
+   * sampled uniformly inside the band. Omit for an even full-height spread.
+   */
+  yBands?: readonly VerticalBand[];
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -65,11 +80,12 @@ function randomInsideOval(
   margin: number,
   screenWidth: number,
   screenHeight: number,
+  band?: { top: number; bottom: number },
 ): { x: number; y: number } {
   const left = Math.max(centerX - semiAxisX, margin);
   const right = Math.min(centerX + semiAxisX, screenWidth - margin);
-  const top = Math.max(centerY - semiAxisY, margin);
-  const bottom = Math.min(centerY + semiAxisY, screenHeight - margin);
+  const top = Math.max(centerY - semiAxisY, band?.top ?? margin);
+  const bottom = Math.min(centerY + semiAxisY, band?.bottom ?? screenHeight - margin);
   for (let i = 0; i < 300; i++) {
     const x = randomFloatInRange(rng, left, right);
     const y = randomFloatInRange(rng, top, bottom);
@@ -89,10 +105,11 @@ function randomOutsideOval(
   margin: number,
   screenWidth: number,
   screenHeight: number,
+  band?: { top: number; bottom: number },
 ): { x: number; y: number } {
   for (let i = 0; i < 300; i++) {
     const x = randomFloatInRange(rng, margin, screenWidth - margin);
-    const y = randomFloatInRange(rng, margin, screenHeight - margin);
+    const y = randomFloatInRange(rng, band?.top ?? margin, band?.bottom ?? screenHeight - margin);
     if (!isInsideOval(x, y, centerX, centerY, semiAxisX, semiAxisY)) {
       return { x, y };
     }
@@ -168,6 +185,36 @@ export function generateScatterConfigs(
   return configs;
 }
 
+function pickBand(rng: Rng, input: GenerateScatterInput): { top: number; bottom: number } {
+  const full = { top: input.margin, bottom: input.screenHeight - input.margin };
+  const bands = input.yBands?.filter(b => b.weight > 0 && b.to > b.from) ?? [];
+  if (bands.length === 0) {
+    return full;
+  }
+  let total = 0;
+  for (const b of bands) {
+    total += b.weight;
+  }
+  let roll = rng() * total;
+  let picked = bands[bands.length - 1]!;
+  for (const b of bands) {
+    roll -= b.weight;
+    if (roll <= 0) {
+      picked = b;
+      break;
+    }
+  }
+  const top = Math.max(
+    input.margin,
+    clamp(picked.from, 0, 1) * input.screenHeight,
+  );
+  const bottom = Math.min(
+    input.screenHeight - input.margin,
+    clamp(picked.to, 0, 1) * input.screenHeight,
+  );
+  return bottom - top > 1 ? { top, bottom } : full;
+}
+
 function rejectSample(
   rng: Rng,
   existing: readonly { x: number; y: number }[],
@@ -183,6 +230,8 @@ function rejectSample(
   const semiAxisX = (ovalWidth * input.screenWidth) / 2;
   const semiAxisY = (ovalHeight * input.screenHeight) / 2;
 
+  const band = pickBand(rng, input);
+
   for (let attempt = 0; attempt < MAX_PLACEMENT_ATTEMPTS; attempt++) {
     let x: number;
     let y: number;
@@ -197,6 +246,7 @@ function rejectSample(
         input.margin,
         input.screenWidth,
         input.screenHeight,
+        band,
       ));
     } else if (hasOval) {
       ({ x, y } = randomOutsideOval(
@@ -208,10 +258,11 @@ function rejectSample(
         input.margin,
         input.screenWidth,
         input.screenHeight,
+        band,
       ));
     } else {
       x = randomFloatInRange(rng, input.margin, input.screenWidth - input.margin);
-      y = randomFloatInRange(rng, input.margin, input.screenHeight - input.margin);
+      y = randomFloatInRange(rng, band.top, band.bottom);
     }
 
     if (!tooClose(x, y, existing, input.minDistance)) {
@@ -236,6 +287,7 @@ function rejectSample(
         input.margin,
         input.screenWidth,
         input.screenHeight,
+        band,
       ));
     } else if (hasOval) {
       ({ x, y } = randomOutsideOval(
@@ -247,10 +299,11 @@ function rejectSample(
         input.margin,
         input.screenWidth,
         input.screenHeight,
+        band,
       ));
     } else {
       x = randomFloatInRange(rng, input.margin, input.screenWidth - input.margin);
-      y = randomFloatInRange(rng, input.margin, input.screenHeight - input.margin);
+      y = randomFloatInRange(rng, band.top, band.bottom);
     }
 
     let minD = Infinity;

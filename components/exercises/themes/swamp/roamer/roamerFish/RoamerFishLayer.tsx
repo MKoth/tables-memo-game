@@ -4,7 +4,7 @@ import { Canvas, Group } from '@shopify/react-native-skia';
 import type { SkImage } from '@shopify/react-native-skia';
 import { GestureDetector } from 'react-native-gesture-handler';
 import type { SharedValue } from 'react-native-reanimated';
-import { useSharedValue } from 'react-native-reanimated';
+import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { useRoamerTapGesture } from '../gestures/useRoamerTapGesture';
 import { RoamerInstance, RoamerShadowInstance } from './RoamerInstance';
 import type { RoamerFishSimulation } from '../simulation/useRoamerFishSimulation';
@@ -29,7 +29,29 @@ export type RoamerFishLayerProps = {
   escapeActive?: SharedValue<boolean>;
   capturedFishIndexSv?: SharedValue<number>;
   sourceHiddenFishIndexSv: SharedValue<number>;
+  /** Drives the pool->clone cross-fade (capture) and clone->pool fade (release). */
+  swapProgressSv: SharedValue<number>;
+  releaseProgressSv: SharedValue<number>;
 };
+
+/**
+ * Stable-opacity wrapper so the captured pool fish never unmounts: the
+ * element type at each index stays a Group across capture state changes,
+ * and only the UI-thread opacity animates. Re-render on target change just
+ * re-binds which group reads the fade value.
+ */
+function PoolFadeGroup({
+  faded,
+  fade,
+  children,
+}: {
+  faded: boolean;
+  fade: SharedValue<number>;
+  children: React.ReactNode;
+}) {
+  const opacity = useDerivedValue(() => (faded ? fade.value : 1));
+  return <Group opacity={opacity}>{children}</Group>;
+}
 
 export function RoamerFishLayer({
   sim,
@@ -43,6 +65,8 @@ export function RoamerFishLayer({
   escapeActive,
   capturedFishIndexSv,
   sourceHiddenFishIndexSv,
+  swapProgressSv,
+  releaseProgressSv,
 }: RoamerFishLayerProps) {
   const {
     runtimeEntries,
@@ -80,9 +104,21 @@ export function RoamerFishLayer({
   });
 
   const isHidden = useCallback(
-    (index: number) =>
-      index === capturedFishIndex || eliminatedFishIndices.includes(index),
-    [capturedFishIndex, eliminatedFishIndices],
+    (index: number) => eliminatedFishIndices.includes(index),
+    [eliminatedFishIndices],
+  );
+
+  /**
+   * Pool-side of the capture cross-dissolve, evaluated on the UI thread so
+   * it tracks the clone fade exactly: 1 until swap starts, 1-captureFade
+   * through the swap, back to 1 across the release burst. The pool fish
+   * stays mounted throughout — no unmount/remount pop.
+   */
+  const poolFadeOpacity = useDerivedValue(
+    () =>
+      1 -
+      Math.min(1, swapProgressSv.value * 2.5) *
+        (1 - releaseProgressSv.value),
   );
 
   if (roamerCount === 0) {
@@ -98,39 +134,44 @@ export function RoamerFishLayer({
               return null;
             }
             return (
-              <RoamerShadowInstance
+              <PoolFadeGroup
                 key={`shadow-${index}`}
-                fishIndex={index}
-                escapeActive={escapeActive}
-                capturedFishIndexSv={capturedFishIndexSv}
-                image={images[spawn.imageKey]}
-                maskImage={masks[spawn.imageKey]}
-                overlayMaskImage={masks[spawn.overlayMaskKey]}
-                spotColor={spawn.spotColor}
-                bodyColor={spawn.bodyColor}
-                bodyTintStrength={spawn.bodyTintStrength}
-                overlayColor={spawn.overlayColor}
-                overlayStrength={spawn.overlayStrength}
-                {...renderProps}
-                phase={spawn.phase}
-                state={{
-                  x: runtime.x,
-                  y: runtime.y,
-                  angle: runtime.angle,
-                  amplitude: runtime.amplitude,
-                  turnArc: runtime.turnArc,
-                  wavePhase: runtime.wavePhase,
-                  finSquashLeft: runtime.finSquashLeft,
-                  finSquashRight: runtime.finSquashRight,
-                  finVariantLeft: runtime.finVariantLeft,
-                  finVariantRight: runtime.finVariantRight,
-                }}
-                offsetX={ROAMER_SHADOW_OFFSET_X}
-                offsetY={ROAMER_SHADOW_OFFSET_Y}
-                shadowColor={ROAMER_SHADOW_COLOR}
-                shadowOpacity={ROAMER_SHADOW_OPACITY}
-                shadowSoftness={ROAMER_SHADOW_SOFTNESS}
-              />
+                faded={index === capturedFishIndex}
+                fade={poolFadeOpacity}
+              >
+                <RoamerShadowInstance
+                  fishIndex={index}
+                  escapeActive={escapeActive}
+                  capturedFishIndexSv={capturedFishIndexSv}
+                  image={images[spawn.imageKey]}
+                  maskImage={masks[spawn.imageKey]}
+                  overlayMaskImage={masks[spawn.overlayMaskKey]}
+                  spotColor={spawn.spotColor}
+                  bodyColor={spawn.bodyColor}
+                  bodyTintStrength={spawn.bodyTintStrength}
+                  overlayColor={spawn.overlayColor}
+                  overlayStrength={spawn.overlayStrength}
+                  {...renderProps}
+                  phase={spawn.phase}
+                  state={{
+                    x: runtime.x,
+                    y: runtime.y,
+                    angle: runtime.angle,
+                    amplitude: runtime.amplitude,
+                    turnArc: runtime.turnArc,
+                    wavePhase: runtime.wavePhase,
+                    finSquashLeft: runtime.finSquashLeft,
+                    finSquashRight: runtime.finSquashRight,
+                    finVariantLeft: runtime.finVariantLeft,
+                    finVariantRight: runtime.finVariantRight,
+                  }}
+                  offsetX={ROAMER_SHADOW_OFFSET_X}
+                  offsetY={ROAMER_SHADOW_OFFSET_Y}
+                  shadowColor={ROAMER_SHADOW_COLOR}
+                  shadowOpacity={ROAMER_SHADOW_OPACITY}
+                  shadowSoftness={ROAMER_SHADOW_SOFTNESS}
+                />
+              </PoolFadeGroup>
             );
           })}
         </Group>
@@ -140,34 +181,39 @@ export function RoamerFishLayer({
               return null;
             }
             return (
-              <RoamerInstance
+              <PoolFadeGroup
                 key={`fish-${index}`}
-                fishIndex={index}
-                escapeActive={escapeActive}
-                capturedFishIndexSv={capturedFishIndexSv}
-                image={images[spawn.imageKey]}
-                maskImage={masks[spawn.imageKey]}
-                overlayMaskImage={masks[spawn.overlayMaskKey]}
-                spotColor={spawn.spotColor}
-                bodyColor={spawn.bodyColor}
-                bodyTintStrength={spawn.bodyTintStrength}
-                overlayColor={spawn.overlayColor}
-                overlayStrength={spawn.overlayStrength}
-                {...renderProps}
-                phase={spawn.phase}
-                state={{
-                  x: runtime.x,
-                  y: runtime.y,
-                  angle: runtime.angle,
-                  amplitude: runtime.amplitude,
-                  turnArc: runtime.turnArc,
-                  wavePhase: runtime.wavePhase,
-                  finSquashLeft: runtime.finSquashLeft,
-                  finSquashRight: runtime.finSquashRight,
-                  finVariantLeft: runtime.finVariantLeft,
-                  finVariantRight: runtime.finVariantRight,
-                }}
-              />
+                faded={index === capturedFishIndex}
+                fade={poolFadeOpacity}
+              >
+                <RoamerInstance
+                  fishIndex={index}
+                  escapeActive={escapeActive}
+                  capturedFishIndexSv={capturedFishIndexSv}
+                  image={images[spawn.imageKey]}
+                  maskImage={masks[spawn.imageKey]}
+                  overlayMaskImage={masks[spawn.overlayMaskKey]}
+                  spotColor={spawn.spotColor}
+                  bodyColor={spawn.bodyColor}
+                  bodyTintStrength={spawn.bodyTintStrength}
+                  overlayColor={spawn.overlayColor}
+                  overlayStrength={spawn.overlayStrength}
+                  {...renderProps}
+                  phase={spawn.phase}
+                  state={{
+                    x: runtime.x,
+                    y: runtime.y,
+                    angle: runtime.angle,
+                    amplitude: runtime.amplitude,
+                    turnArc: runtime.turnArc,
+                    wavePhase: runtime.wavePhase,
+                    finSquashLeft: runtime.finSquashLeft,
+                    finSquashRight: runtime.finSquashRight,
+                    finVariantLeft: runtime.finVariantLeft,
+                    finVariantRight: runtime.finVariantRight,
+                  }}
+                />
+              </PoolFadeGroup>
             );
           })}
         </Group>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   ImageShader,
   Rect,
@@ -7,8 +7,6 @@ import {
   type SkImage,
   type SkRuntimeEffect,
 } from '@shopify/react-native-skia';
-import type { SharedValue } from 'react-native-reanimated';
-import { useDerivedValue } from 'react-native-reanimated';
 import {
   ALGAE_DEFORM_SKSL,
   algaeDeformDefaults,
@@ -42,7 +40,6 @@ export type AlgaeShadowInstanceProps = {
   waveFreq?: number;
   waveSpeed?: number;
   phase?: number;
-  clock: SharedValue<number>;
 };
 
 export function AlgaeShadowInstance({
@@ -60,47 +57,68 @@ export function AlgaeShadowInstance({
   waveFreq = algaeDeformDefaults.waveFreq,
   waveSpeed = algaeDeformDefaults.waveSpeed,
   phase = algaeDeformDefaults.phase,
-  clock,
 }: AlgaeShadowInstanceProps) {
-  const shadowColorUniform = [...shadowColor] as [number, number, number];
-  const currentDirUniform = [Math.cos(currentAngle), Math.sin(currentAngle)] as [number, number];
-  const currentPerpUniform = [-Math.sin(currentAngle), Math.cos(currentAngle)] as [number, number];
-
   // Shift the entire rect by offset — shadow renders at a displaced position
   const shiftedX = x + offsetX;
   const shiftedY = y + offsetY;
 
-  const uniforms = useDerivedValue(() => ({
-    iTime: clock.value / 1000,
-    algaeX: shiftedX,
-    algaeY: shiftedY,
-    algaeW: width,
-    algaeH: height,
-    currentDir: currentDirUniform,
-    currentPerp: currentPerpUniform,
+  // Frozen shadow — same deform as the live algae but evaluated once.
+  // The shadow tracks position via static props; losing the sway ripple
+  // removes one per-frame uniform rebuild per algae instance.
+  const uniforms = useMemo(() => {
+    const shadowColorUniform = [...shadowColor] as [number, number, number];
+    const currentDirUniform = [Math.cos(currentAngle), Math.sin(currentAngle)] as [
+      number,
+      number,
+    ];
+    const currentPerpUniform = [-Math.sin(currentAngle), Math.cos(currentAngle)] as [
+      number,
+      number,
+    ];
+    return {
+      iTime: 0,
+      algaeX: shiftedX,
+      algaeY: shiftedY,
+      algaeW: width,
+      algaeH: height,
+      currentDir: currentDirUniform,
+      currentPerp: currentPerpUniform,
+      waveAmplitude,
+      waveFreq,
+      waveSpeed,
+      phase,
+      beamIntensity: 0,
+      beamSharpness: algaeDeformDefaults.beamSharpness,
+      beamDistortion: algaeDeformDefaults.beamDistortion,
+      beamSpeed: algaeDeformDefaults.beamSpeed,
+      beamPhase: algaeDeformDefaults.beamPhase,
+      beamTint: algaeDeformDefaults.beamTint,
+      renderMode: 1,
+      shadowColor: shadowColorUniform,
+      shadowOpacity,
+      wobbleFreq: algaeDeformDefaults.wobbleFreq,
+      wobbleAmp: algaeDeformDefaults.wobbleAmp,
+      wobbleSpeed: algaeDeformDefaults.wobbleSpeed,
+      waveCenters: EMPTY_WAVE_CENTERS,
+      waveRadii: EMPTY_WAVE_VALUES,
+      waveStrengths: EMPTY_WAVE_VALUES,
+      waveWidths: EMPTY_WAVE_VALUES,
+      waveCount: 0,
+      waveDecay: 0.0015,
+    };
+  }, [
+    shiftedX,
+    shiftedY,
+    width,
+    height,
+    shadowColor,
+    shadowOpacity,
+    currentAngle,
     waveAmplitude,
     waveFreq,
     waveSpeed,
     phase,
-    beamIntensity: 0,
-    beamSharpness: algaeDeformDefaults.beamSharpness,
-    beamDistortion: algaeDeformDefaults.beamDistortion,
-    beamSpeed: algaeDeformDefaults.beamSpeed,
-    beamPhase: algaeDeformDefaults.beamPhase,
-    beamTint: algaeDeformDefaults.beamTint,
-    renderMode: 1,
-    shadowColor: shadowColorUniform,
-    shadowOpacity,
-    wobbleFreq: algaeDeformDefaults.wobbleFreq,
-    wobbleAmp: algaeDeformDefaults.wobbleAmp,
-    wobbleSpeed: algaeDeformDefaults.wobbleSpeed,
-    waveCenters: EMPTY_WAVE_CENTERS,
-    waveRadii: EMPTY_WAVE_VALUES,
-    waveStrengths: EMPTY_WAVE_VALUES,
-    waveWidths: EMPTY_WAVE_VALUES,
-    waveCount: 0,
-    waveDecay: 0.0015,
-  }));
+  ]);
 
   return (
     <Rect x={shiftedX} y={shiftedY} width={width} height={height}>

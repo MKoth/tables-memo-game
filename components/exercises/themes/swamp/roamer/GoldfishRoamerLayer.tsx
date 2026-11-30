@@ -55,6 +55,8 @@ export function GoldfishRoamerLayer({
         escapeActive={capture.escapeActiveSv}
         capturedFishIndexSv={capture.capturedFishIndexSv}
         sourceHiddenFishIndexSv={capture.sourceHiddenFishIndexSv}
+        swapProgressSv={capture.swapProgressSv}
+        releaseProgressSv={capture.releaseProgressSv}
         eliminatedFishSv={capture.eliminatedFishSv}
         eliminatedFishIndices={capture.eliminatedFishIndices}
         interactive={interactive && capture.selection == null}

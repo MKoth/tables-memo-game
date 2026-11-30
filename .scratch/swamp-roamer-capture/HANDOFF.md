@@ -25,20 +25,30 @@ Release path was liked before and must not regress.
 
 ## Architecture of the current fix (all under `components/exercises/themes/swamp/roamer/`)
 - `RoamerSwimZone/hooks/useRoamerCaptureFlow.tsx` (new, untracked): owns
-  `selection`, `poolHiddenFishIndex`, `swapProgressSv` (0->1, 350ms), 
+  `selection`, `poolHiddenFishIndex` (now only the fade target + tap
+  exclusion, NOT a visual unmount), `swapProgressSv` (0->1, 350ms),
   `releaseProgressSv` (0->1 during release burst), `swapTimeoutRef` (400ms).
   `handleFishSelect`: arm + `startCapture` immediately, pool stays visible.
-  `handleCaptureSwap` (timeout): starts cross-dissolve, hides pool.
+  `handleCaptureSwap` (timeout): starts cross-dissolve, sets fade target.
   `startBurst` wrapper: on Release+Idle starts `releaseProgressSv` shrink.
   Cleanup (`cancelSwapTimeout`) in burst-end + overlay-dismiss + unmount.
+- `roamerFish/RoamerFishLayer.tsx`: pool fish NEVER unmounts on capture
+  (only on eliminate). Each fish sits in a stable `PoolFadeGroup` whose
+  UI-thread opacity = `1 - min(1, swap*2.5) * (1-release)`: 1 until swap,
+  1->0 as clone fades 0->1 (sum ~= 1, both track live runtime.x/y), back
+  to 1 across the release burst as clone shrinks 1.22->1. Dismiss only drops
+  the already-invisible clone. The old 68ms pool remount is gone.
 - `capture/RoamerCapturedFishCanvas.tsx` (new): clone reads `swapProgress` /
   `releaseProgress`. Opacity = min(1, swap*2.5) [fade-in only; stays 1 through
   release]. Scale/shadow = lerp(1, 1.22, swap*(1-release)). NO clip node
   (deleted after giant-rect and undefined-clip both correlated with invisible
   fish; sim constrains fish inside bubble radius so clip is redundant).
-- `capture/GoldfishBubbleOverlay.tsx` (new): Canvas `key={capture?capture-N:'idle'}`
-  (fresh mount per capture paints promptly; persistent canvas didn't draw new
-  children for ~1s). Overlay always published via runtime bridge.
+- `capture/GoldfishBubbleOverlay.tsx` (new): Canvas has NO key — it stays
+  mounted across captures. (The old `key={capture?capture-N:'idle'}` remount
+  tore down the already-painted bubbles on every tap: bubble vanished for
+  the rebuild, then popped back already inflated. Persistent canvas paints
+  the toggled clone child on the regular commit; the 1s-stale issue was
+  saturation.) Overlay always published via runtime bridge.
 - `bubbles/useBubbleAnimation.ts`: `startOnEnable=false` + manual
   `startCapture(originX, originY)`. Effect guard reordered so manual start
   isn't cancelled.
@@ -47,7 +57,8 @@ Release path was liked before and must not regress.
 - `bubbles/bubbleAnimPresets.ts`: added `BUBBLE_SWAP_DELAY_MS=400`,
   `BUBBLE_SWAP_FADE_MS=350`, `BUBBLE_BURST_DURATION_MS` reused for shrink.
   `BUBBLE_IDLE_OPACITY` 0.68 (was defaults.opacity).
-- Release untouched otherwise: worklet immediate resume + hide-until-dismiss.
+- Release: worklet immediate resume + pool fades back in across the burst
+  (was hide-until-dismiss); dismiss only drops the already-invisible clone.
 
 ## Ruled out (do not re-investigate)
 - Logic diff swamp-vs-undersea(koi): sim, shaders (pure renames), presets,

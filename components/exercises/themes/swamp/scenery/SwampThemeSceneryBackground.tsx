@@ -6,7 +6,7 @@ import type { SwampThemeImages } from '../core/assets/swampThemeAssets';
 import { SwampThemeFloorCanvas } from './seafloor/SwampThemeFloorCanvas';
 import { useScatterConfigs } from './scatter/useScatterConfigs';
 import { AlgaeScatterLayer, StoneScatterLayer } from './shaderInstances';
-import { ALGAE_SCATTER_PARAMS, STONE_SCATTER_PARAMS } from './params';
+import { ALGAE_SCATTER_PARAMS, ALGAE_DISTRIBUTION, STONE_SCATTER_PARAMS, STONE_DISTRIBUTION } from './params';
 import type { useDropParticles } from './useDropParticles';
 import { GoldfishRoamerLayer } from '../roamer/GoldfishRoamerLayer';
 
@@ -75,12 +75,14 @@ function SwampDecorScatter({
 
   const stoneConfigs = useScatterConfigs({
     ...STONE_SCATTER_PARAMS,
+    yBands: STONE_DISTRIBUTION,
     variantCount: stoneVariants,
     seed: 'swamp-stones-v1',
   });
 
   const algaeConfigs = useScatterConfigs({
     ...ALGAE_SCATTER_PARAMS,
+    yBands: ALGAE_DISTRIBUTION,
     variantCount: algaeVariants,
     seed: 'swamp-algae-v1',
   });
@@ -96,13 +98,6 @@ function SwampDecorScatter({
           images={stoneImagesArray}
           screenWidth={width}
           screenHeight={height}
-          clock={clock}
-          waveCenters={waveCenters}
-          waveRadii={waveRadii}
-          waveStrengths={waveStrengths}
-          waveWidths={waveWidths}
-          waveCount={waveCount}
-          waveDecay={waveDecay}
         />
       )}
       {goldfishImage != null &&

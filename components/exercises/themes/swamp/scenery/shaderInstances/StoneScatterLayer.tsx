@@ -1,7 +1,6 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { Canvas, Group } from '@shopify/react-native-skia';
-import type { SharedValue } from 'react-native-reanimated';
 import type { ScatterConfig } from '../scatter/types';
 import { StoneInstance } from './StoneInstance';
 import { StoneShadowInstance } from './StoneShadowInstance';
@@ -11,13 +10,6 @@ type StoneScatterLayerProps = {
   images: readonly import('@shopify/react-native-skia').SkImage[];
   screenWidth: number;
   screenHeight: number;
-  clock: SharedValue<number>;
-  waveCenters: SharedValue<number[]>;
-  waveRadii: SharedValue<number[]>;
-  waveStrengths: SharedValue<number[]>;
-  waveWidths: SharedValue<number[]>;
-  waveCount: SharedValue<number>;
-  waveDecay: number;
 };
 
 function StoneScatterLayerImpl({
@@ -25,13 +17,6 @@ function StoneScatterLayerImpl({
   images,
   screenWidth,
   screenHeight,
-  clock,
-  waveCenters,
-  waveRadii,
-  waveStrengths,
-  waveWidths,
-  waveCount,
-  waveDecay,
 }: StoneScatterLayerProps) {
   if (configs.length === 0 || images.length === 0) {
     return null;
@@ -79,13 +64,6 @@ function StoneScatterLayerImpl({
               height={config.size}
               screenWidth={screenWidth}
               screenHeight={screenHeight}
-              clock={clock}
-              waveCenters={waveCenters}
-              waveRadii={waveRadii}
-              waveStrengths={waveStrengths}
-              waveWidths={waveWidths}
-              waveCount={waveCount}
-              waveDecay={waveDecay}
             />
           );
         })}

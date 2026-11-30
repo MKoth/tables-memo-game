@@ -58,7 +58,6 @@ function AlgaeScatterLayerImpl({
               offsetY={config.shadowOffsetY}
               shadowOpacity={config.shadowOpacity}
               shadowColor={config.shadowColor}
-              clock={clock}
             />
           );
         })}

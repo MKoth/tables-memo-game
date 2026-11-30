@@ -451,6 +451,8 @@ export function useRoamerCaptureFlow({
     sourceHiddenFishIndexSv,
     eliminatedFishIndices,
     eliminatedFishSv,
+    swapProgressSv,
+    releaseProgressSv,
     handleFishSelect,
     handleMatchSuccess,
     capturedFish,

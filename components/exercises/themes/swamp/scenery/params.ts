@@ -6,6 +6,7 @@ import { swampfloorDefaults } from '../shaders/swampfloor.sksl';
 import { stoneDefaults } from '../shaders/stone.sksl';
 import { algaeDeformDefaults } from '../shaders/algaeDeform.sksl';
 import { spriteShadowDefaults } from '../shaders/spriteShadow.sksl';
+import type { VerticalBand } from './scatter/generateScatterConfigs';
 
 // ─── Floor (swampbottom) ────────────────────────────────────────────
 
@@ -42,13 +43,13 @@ export const FLOOR_PARAMS = {
 
 export const STONE_SCATTER_PARAMS = {
   /** Number of stones randomly placed across the scene. */
-  count: 50,
+  count: 35,
   /** Minimum stone size in pixels. */
   minSize: 10,
   /** Maximum stone size in pixels. */
   maxSize: 90,
   /** Minimum distance between stones (Poisson disk radius). */
-  minDistance: 40,
+  minDistance: 75,
   /** Screen edge margin in pixels. */
   margin: 20,
   /** Shadow X offset in pixels. */
@@ -82,13 +83,13 @@ export const STONE_SHADER_PARAMS = {
 
 export const ALGAE_SCATTER_PARAMS = {
   /** Number of algae randomly placed across the scene. */
-  count: 30,
+  count: 17,
   /** Minimum algae size in pixels. */
   minSize: 70,
   /** Maximum algae size in pixels. */
   maxSize: 120,
   /** Minimum distance between algae (Poisson disk radius). */
-  minDistance: 55,
+  minDistance: 70,
   /** Screen edge margin in pixels. */
   margin: 15,
   /** Minimum rotation in radians. */
@@ -136,6 +137,28 @@ export const ALGAE_SHADER_PARAMS = {
   /** Beam RGB tint multiplier. */
   beamTint: algaeDeformDefaults.beamTint,
 } as const;
+
+// ─── Vertical distribution ────────────────────────────────────────
+// Bands are fractions of screen height (0 = top, 1 = bottom). Per sprite a
+// band is picked proportional to its weight, then y is sampled inside it.
+// Bottom-heavy presets keep the table area (top) clear; use
+// EVEN_DISTRIBUTION on screens without a top table.
+
+export const STONE_DISTRIBUTION = [
+  { from: 0, to: 0.45, weight: 2 },
+  { from: 0.45, to: 0.7, weight: 3 },
+  { from: 0.7, to: 1, weight: 5 },
+] as const satisfies readonly VerticalBand[];
+
+export const ALGAE_DISTRIBUTION = [
+  { from: 0, to: 0.55, weight: 1 },
+  { from: 0.55, to: 0.7, weight: 2 },
+  { from: 0.7, to: 1, weight: 2 },
+] as const satisfies readonly VerticalBand[];
+
+export const EVEN_DISTRIBUTION = [
+  { from: 0, to: 1, weight: 1 },
+] as const satisfies readonly VerticalBand[];
 
 // ─── Shadows (shared) ───────────────────────────────────────────────
 

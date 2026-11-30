@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   ImageShader,
   Rect,
@@ -7,17 +7,12 @@ import {
   type SkImage,
   type SkRuntimeEffect,
 } from '@shopify/react-native-skia';
-import type { SharedValue } from 'react-native-reanimated';
-import { useDerivedValue } from 'react-native-reanimated';
 import {
   MAX_STONE_VORONOI_LAYERS,
   STONE_SKSL,
   stoneDefaults,
 } from '../../shaders/stone.sksl';
-import {
-  MAX_WAVES,
-  MAX_WAVES_PER_SPRITE,
-} from '../../shaders/waterWaves';
+import { MAX_WAVES_PER_SPRITE } from '../../shaders/waterWaves';
 
 function compileStoneEffect(): SkRuntimeEffect {
   const effect = Skia.RuntimeEffect.Make(STONE_SKSL);
@@ -74,6 +69,14 @@ const paddedVoronoiTintG = padTintChannel(voronoiTint, 1);
 const paddedVoronoiTintB = padTintChannel(voronoiTint, 2);
 const underwaterTintUniform = [...underwaterTint] as [number, number, number];
 
+/**
+ * Frozen wave response — stones no longer score nearby ripples per frame.
+ * This removes 25 per-frame uniform rebuilds (and their Skia-side
+ * string-keyed map conversions) at the cost of stones not rippling on tap.
+ */
+const EMPTY_WAVE_CENTERS = Array(MAX_WAVES_PER_SPRITE * 2).fill(0);
+const EMPTY_WAVE_VALUES = Array(MAX_WAVES_PER_SPRITE).fill(0);
+
 export type StoneInstanceProps = {
   image: SkImage;
   x: number;
@@ -83,13 +86,6 @@ export type StoneInstanceProps = {
   screenWidth: number;
   screenHeight: number;
   shadowStrength?: number;
-  clock: SharedValue<number>;
-  waveCenters: SharedValue<number[]>;
-  waveRadii: SharedValue<number[]>;
-  waveStrengths: SharedValue<number[]>;
-  waveWidths: SharedValue<number[]>;
-  waveCount: SharedValue<number>;
-  waveDecay: number;
 };
 
 export function StoneInstance({
@@ -101,52 +97,10 @@ export function StoneInstance({
   screenWidth,
   screenHeight,
   shadowStrength: shadowStrengthProp = shadowStrength,
-  clock,
-  waveCenters: allWaveCenters,
-  waveRadii: allWaveRadii,
-  waveStrengths: allWaveStrengths,
-  waveWidths: allWaveWidths,
-  waveCount: allWaveCount,
-  waveDecay: stoneWaveDecay,
 }: StoneInstanceProps) {
-  const uniforms = useDerivedValue(() => {
-    'worklet';
-    const iTime = clock.value / 1000;
-    const spriteX = x + width * 0.5;
-    const spriteY = y + height * 0.5;
-    const totalWaves = Math.min(allWaveCount.value, MAX_WAVES);
-    const centers = allWaveCenters.value;
-    const radii = allWaveRadii.value;
-    const strengths = allWaveStrengths.value;
-    const widths = allWaveWidths.value;
-
-    const scored: { idx: number; distSq: number }[] = [];
-    for (let i = 0; i < totalWaves; i++) {
-      const cx = centers[i * 2];
-      const cy = centers[i * 2 + 1];
-      const dx = cx - spriteX;
-      const dy = cy - spriteY;
-      scored.push({ idx: i, distSq: dx * dx + dy * dy });
-    }
-    scored.sort((a, b) => a.distSq - b.distSq);
-    const closest = scored.slice(0, MAX_WAVES_PER_SPRITE);
-
-    const waveCentersArr: number[] = Array(MAX_WAVES_PER_SPRITE * 2).fill(0);
-    const waveRadiiArr: number[] = Array(MAX_WAVES_PER_SPRITE).fill(0);
-    const waveStrengthsArr: number[] = Array(MAX_WAVES_PER_SPRITE).fill(0);
-    const waveWidthsArr: number[] = Array(MAX_WAVES_PER_SPRITE).fill(0);
-
-    for (let i = 0; i < closest.length; i++) {
-      const src = closest[i]!.idx;
-      waveCentersArr[i * 2] = centers[src * 2];
-      waveCentersArr[i * 2 + 1] = centers[src * 2 + 1];
-      waveRadiiArr[i] = radii[src];
-      waveStrengthsArr[i] = strengths[src];
-      waveWidthsArr[i] = widths[src];
-    }
-
-    return {
-      iTime,
+  const uniforms = useMemo(
+    () => ({
+      iTime: 0,
       iResolution: [screenWidth, screenHeight] as [number, number],
       switchRate,
       floorX: x,
@@ -172,14 +126,15 @@ export function StoneInstance({
       wobbleFreq,
       wobbleAmp,
       wobbleSpeed,
-      waveCenters: waveCentersArr,
-      waveRadii: waveRadiiArr,
-      waveStrengths: waveStrengthsArr,
-      waveWidths: waveWidthsArr,
-      waveCount: closest.length,
-      waveDecay: stoneWaveDecay,
-    };
-  });
+      waveCenters: EMPTY_WAVE_CENTERS,
+      waveRadii: EMPTY_WAVE_VALUES,
+      waveStrengths: EMPTY_WAVE_VALUES,
+      waveWidths: EMPTY_WAVE_VALUES,
+      waveCount: 0,
+      waveDecay: 0,
+    }),
+    [x, y, width, height, screenWidth, screenHeight, shadowStrengthProp],
+  );
 
   return (
     <Rect x={x} y={y} width={width} height={height}>

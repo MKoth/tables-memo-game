@@ -81,11 +81,11 @@ export function GoldfishBubbleOverlay({
 
   return (
     <View pointerEvents="box-none" style={styles.container}>
-      <Canvas
-        key={captureActive ? `capture-${captureKey}` : 'idle'}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      >
+      {/* No key: the canvas stays mounted across captures. Remounting here
+        tore down the already-painted bubbles on every tap, so the bubble
+        vanished for the rebuild and popped back already inflated. The clone
+        child toggles null/element and paints on the regular commit. */}
+      <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
         <Group transform={backTransform} opacity={backOpacity}>
           <BubbleInstance
             image={bubbleImage}
