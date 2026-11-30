@@ -9,6 +9,7 @@ import {
   SWAMP_STONE_SOURCES,
   SWAMP_DROP_SOURCES,
   SWAMP_LILY_SOURCES,
+  SWAMP_IMAGE_ASSETS,
 } from './swampThemeAssets';
 
 export type SwampThemeAssetsLoading = {
@@ -18,6 +19,8 @@ export type SwampThemeAssetsLoading = {
   accentImages: SwampThemeImages['algae'] | null;
   dropImages: SwampThemeImages['drops'] | null;
   lilyImages: SwampThemeImages['lilies'] | null;
+  goldfishBlankMask: SkImage | null;
+  goldfishImage: SkImage | null;
   progress: number;
 };
 
@@ -48,6 +51,8 @@ async function loadPriorityImages(
     algae?: SwampThemeImages['algae'];
     drops?: SwampThemeImages['drops'];
     lilies?: SwampThemeImages['lilies'];
+    goldfish?: SkImage;
+    goldfishBlankMask?: SkImage;
   }) => void,
 ): Promise<{
   seafloor: SkImage;
@@ -55,6 +60,8 @@ async function loadPriorityImages(
   algae: SwampThemeImages['algae'];
   drops: SwampThemeImages['drops'];
   lilies: SwampThemeImages['lilies'];
+  goldfish: SkImage;
+  goldfishBlankMask: SkImage;
 }> {
   const track = (source: number) => loadTrackedImage(source, onImageLoaded);
 
@@ -111,15 +118,26 @@ async function loadPriorityImages(
     return lilies;
   });
 
-  const [seafloor, stones, algae, drops, lilies] = await Promise.all([
+  const goldfishPromise = track(SWAMP_IMAGE_ASSETS.goldfish).then(goldfish => {
+    onPartial({ goldfish });
+    return goldfish;
+  });
+  const goldfishBlankMaskPromise = track(SWAMP_IMAGE_ASSETS.goldfishBlankMask).then(goldfishBlankMask => {
+    onPartial({ goldfishBlankMask });
+    return goldfishBlankMask;
+  });
+
+  const [seafloor, stones, algae, drops, lilies, goldfish, goldfishBlankMask] = await Promise.all([
     seafloorPromise,
     stonesPromise,
     algaePromise,
     dropsPromise,
     liliesPromise,
+    goldfishPromise,
+    goldfishBlankMaskPromise,
   ]);
 
-  return { seafloor, stones, algae, drops, lilies };
+  return { seafloor, stones, algae, drops, lilies, goldfish, goldfishBlankMask };
 }
 
 export function useSwampThemeAssets(): SwampThemeAssets {
@@ -136,6 +154,8 @@ export function useSwampThemeAssets(): SwampThemeAssets {
   const [lilyImages, setLilyImages] = useState<
     SwampThemeImages['lilies'] | null
   >(null);
+  const [goldfishImage, setGoldfishImage] = useState<SkImage | null>(null);
+  const [goldfishBlankMask, setGoldfishBlankMask] = useState<SkImage | null>(null);
   const [progress, setProgress] = useState(0);
   const [readyAssets, setReadyAssets] = useState<Omit<
     SwampThemeAssetsReady,
@@ -179,6 +199,12 @@ export function useSwampThemeAssets(): SwampThemeAssets {
           if (partial.lilies != null) {
             setLilyImages(partial.lilies);
           }
+          if (partial.goldfish != null) {
+            setGoldfishImage(partial.goldfish);
+          }
+          if (partial.goldfishBlankMask != null) {
+            setGoldfishBlankMask(partial.goldfishBlankMask);
+          }
         });
         if (cancelled) {
           return;
@@ -193,6 +219,8 @@ export function useSwampThemeAssets(): SwampThemeAssets {
             algae: priority.algae,
             drops: priority.drops,
             lilies: priority.lilies,
+            goldfish: priority.goldfish,
+            goldfishBlankMask: priority.goldfishBlankMask,
           },
         });
       } catch (error) {
@@ -215,6 +243,8 @@ export function useSwampThemeAssets(): SwampThemeAssets {
       setAccentImages(null);
       setDropImages(null);
       setLilyImages(null);
+      setGoldfishImage(null);
+      setGoldfishBlankMask(null);
       setProgress(0);
       setReadyAssets(null);
     };
@@ -235,6 +265,8 @@ export function useSwampThemeAssets(): SwampThemeAssets {
     accentImages,
     dropImages,
     lilyImages,
+    goldfishImage,
+    goldfishBlankMask,
     progress,
   };
 }

@@ -9,9 +9,11 @@ import { DropLayer } from './DropLayer';
 function SwampThemeSceneryLayerComponent({
   algaeLayerGeneration,
   particles,
+  goldfishCount,
 }: {
   algaeLayerGeneration?: number;
   particles: SwampDropParticles;
+  goldfishCount?: number;
 }) {
   const { width, height } = useWindowDimensions();
   const { images } = useSwampThemeAssetsContext();
@@ -28,6 +30,9 @@ function SwampThemeSceneryLayerComponent({
           seafloorImage={images.seafloor}
           stoneImages={images.stones}
           algaeImages={images.algae}
+          goldfishImage={images.goldfish}
+          goldfishBlankMask={images.goldfishBlankMask}
+          goldfishCount={goldfishCount}
           width={width}
           height={height}
           clock={clock}

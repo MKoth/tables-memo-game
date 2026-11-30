@@ -8,6 +8,7 @@ import { useScatterConfigs } from './scatter/useScatterConfigs';
 import { AlgaeScatterLayer, StoneScatterLayer } from './shaderInstances';
 import { ALGAE_SCATTER_PARAMS, STONE_SCATTER_PARAMS } from './params';
 import type { useDropParticles } from './useDropParticles';
+import { GoldfishRoamerLayer } from '../roamer/GoldfishRoamerLayer';
 
 const LOADING_DIM_OVERLAY = 'rgba(20, 30, 15, 0.28)';
 
@@ -15,6 +16,9 @@ type SwampThemeSceneryBackgroundProps = {
   seafloorImage: SkImage;
   stoneImages: SwampThemeImages['stones'] | null;
   algaeImages: SwampThemeImages['algae'] | null;
+  goldfishImage?: SkImage;
+  goldfishBlankMask?: SkImage;
+  goldfishCount?: number;
   width: number;
   height: number;
   clock: SharedValue<number>;
@@ -26,6 +30,9 @@ type SwampThemeSceneryBackgroundProps = {
 function SwampDecorScatter({
   stoneImages,
   algaeImages,
+  goldfishImage,
+  goldfishBlankMask,
+  goldfishCount,
   width,
   height,
   clock,
@@ -41,6 +48,9 @@ function SwampDecorScatter({
 }: {
   stoneImages: SwampThemeImages['stones'];
   algaeImages: SwampThemeImages['algae'];
+  goldfishImage?: SkImage;
+  goldfishBlankMask?: SkImage;
+  goldfishCount?: number;
   width: number;
   height: number;
   clock: SharedValue<number>;
@@ -89,6 +99,16 @@ function SwampDecorScatter({
           waveDecay={waveDecay}
         />
       )}
+      {goldfishImage != null &&
+        goldfishBlankMask != null &&
+        goldfishCount != null &&
+        goldfishCount > 0 && (
+          <GoldfishRoamerLayer
+            image={goldfishImage}
+            blankMask={goldfishBlankMask}
+            fishCount={goldfishCount}
+          />
+      )}
       {showAlgae && (
         <AlgaeScatterLayer
           key={algaeLayerGeneration}
@@ -113,6 +133,9 @@ export function SwampThemeSceneryBackground({
   seafloorImage,
   stoneImages,
   algaeImages,
+  goldfishImage,
+  goldfishBlankMask,
+  goldfishCount,
   width,
   height,
   clock,
@@ -143,6 +166,9 @@ export function SwampThemeSceneryBackground({
           <SwampDecorScatter
             stoneImages={stoneImages}
             algaeImages={algaeImages}
+            goldfishImage={goldfishImage}
+            goldfishBlankMask={goldfishBlankMask}
+            goldfishCount={goldfishCount}
             width={width}
             height={height}
             clock={clock}

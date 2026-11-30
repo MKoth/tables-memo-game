@@ -1,0 +1,1 @@
+export const BUBBLE_DIAMETER_RATIO = 0.65;

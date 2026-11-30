@@ -66,6 +66,7 @@ function SwampThemeExerciseScene({
       <SwampThemeSceneryLayer
         algaeLayerGeneration={algaeLayerGeneration}
         particles={dropParticles}
+        goldfishCount={table.body.flat().length}
       />
       <View style={styles.wordSpriteLayer} pointerEvents="box-none">
         <SwampLilyWordSpriteTableLayer
