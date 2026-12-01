@@ -27,6 +27,8 @@ import { FlowerGardenTranslationMatchExercise } from './components/exercises/Flo
 import { SwampTableExercise } from './components/exercises/SwampTableExercise';
 import { SwampWordTransformationExercise } from './components/exercises/SwampWordTransformationExercise';
 import { SwampSentenceTransformationExercise } from './components/exercises/SwampSentenceTransformationExercise';
+import { SwampVariantSelectionExercise } from './components/exercises/SwampVariantSelectionExercise';
+import { SwampTranslationChoiceExercise } from './components/exercises/SwampTranslationChoiceExercise';
 
 type ThemeKey = 'undersea' | 'flowerGarden' | 'swamp';
 
@@ -47,7 +49,9 @@ type ExerciseKey =
   | 'flowerGardenTranslationMatch'
   | 'swampTable'
   | 'swampWordTransformation'
-  | 'swampSentenceTransformation';
+  | 'swampSentenceTransformation'
+  | 'swampVariantSelection'
+  | 'swampTranslationChoice';
 
 const THEMES: { key: ThemeKey; label: string }[] = [
   { key: 'undersea', label: 'Undersea' },
@@ -73,6 +77,8 @@ const EXERCISES: { key: ExerciseKey; theme: ThemeKey; label: string }[] = [
   { key: 'swampTable', theme: 'swamp', label: 'Table (Conjugation)' },
   { key: 'swampWordTransformation', theme: 'swamp', label: 'Word Transformation' },
   { key: 'swampSentenceTransformation', theme: 'swamp', label: 'Sentence Transformation' },
+  { key: 'swampVariantSelection', theme: 'swamp', label: 'Variant Selection' },
+  { key: 'swampTranslationChoice', theme: 'swamp', label: 'Translation Choice' },
 ];
 
 const EXERCISE_COMPONENTS: Record<ExerciseKey, React.ComponentType> = {
@@ -93,6 +99,8 @@ const EXERCISE_COMPONENTS: Record<ExerciseKey, React.ComponentType> = {
   swampTable: SwampTableExercise,
   swampWordTransformation: SwampWordTransformationExercise,
   swampSentenceTransformation: SwampSentenceTransformationExercise,
+  swampVariantSelection: SwampVariantSelectionExercise,
+  swampTranslationChoice: SwampTranslationChoiceExercise,
 };
 
 function ExerciseScreen({
