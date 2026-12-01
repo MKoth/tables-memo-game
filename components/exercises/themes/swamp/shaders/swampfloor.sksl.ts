@@ -185,7 +185,7 @@ export const swampfloorDefaults = {
   /** RGB multiplier for swamp color cast — murky green/brown. */
   underwaterTint: [0.5, 0.7, 0.4] as const,
   /** Swamp tint intensity — 0 = none, 1 = full. */
-  underwaterTintStrength: 0.5,
+  underwaterTintStrength: 0.4,
   /** Vertical depth gradient — darker/greener toward top of screen. */
   underwaterDepthStrength: 2,
   /** Stacked voronoi layers (max MAX_SWAMPFLOOR_VORONOI_LAYERS). */

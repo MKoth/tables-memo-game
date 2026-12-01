@@ -181,11 +181,11 @@ export const stoneDefaults = {
   /** Caustic pattern snaps per second — higher = faster dancing light. */
   switchRate: 6.0,
   /** RGB multiplier for stone tint — murky green/brown. */
-  underwaterTint: [0.5, 0.7, 0.4] as const,
+  underwaterTint: [0.62, 0.79, 0.49] as const,
   /** Tint intensity — 0 = none, 1 = full. */
-  underwaterTintStrength: 0.55,
+  underwaterTintStrength: 0.3,
   /** Vertical depth gradient — darker/greener toward top of screen. */
-  underwaterDepthStrength: 2,
+  underwaterDepthStrength: 0.6,
   /** Stacked voronoi layers (max MAX_STONE_VORONOI_LAYERS). */
   voronoiCount: 3,
   /** Voronoi cell density per layer — tuned for stone-sized sprites. */
@@ -205,7 +205,7 @@ export const stoneDefaults = {
     [1.8, 1.8, 1.8],
   ] as const,
   /** Bottom contact shadow — darkens toward the base of the stone. */
-  shadowStrength: 0.4,
+  shadowStrength: 0.32,
   /** Local Y where the shadow gradient begins (0 = top, 1 = bottom). */
   shadowStart: 0.65,
   /** Local Y where the shadow reaches full strength. */

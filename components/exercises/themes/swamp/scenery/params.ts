@@ -145,9 +145,9 @@ export const ALGAE_SHADER_PARAMS = {
 // EVEN_DISTRIBUTION on screens without a top table.
 
 export const STONE_DISTRIBUTION = [
-  { from: 0, to: 0.45, weight: 2 },
+  { from: 0, to: 0.75, weight: 2 },
   { from: 0.45, to: 0.7, weight: 3 },
-  { from: 0.7, to: 1, weight: 5 },
+  { from: 0.7, to: 1, weight: 3 },
 ] as const satisfies readonly VerticalBand[];
 
 export const ALGAE_DISTRIBUTION = [
