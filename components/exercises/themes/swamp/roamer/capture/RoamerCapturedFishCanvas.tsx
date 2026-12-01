@@ -63,7 +63,7 @@ export function RoamerCapturedFishCanvas({
   const captureFreeBounds = useSharedValue(true);
 
   const cloneOpacity = useDerivedValue(() =>
-    Math.min(1, swapProgress.value * 2.5),
+    Math.min(1, swapProgress.value * 2.5) * (1 - releaseProgress.value),
   );
 
   const growT = useDerivedValue(

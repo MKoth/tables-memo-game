@@ -7,6 +7,7 @@ import { stoneDefaults } from '../shaders/stone.sksl';
 import { algaeDeformDefaults } from '../shaders/algaeDeform.sksl';
 import { spriteShadowDefaults } from '../shaders/spriteShadow.sksl';
 import type { VerticalBand } from './scatter/generateScatterConfigs';
+import type { HorizontalBand } from './scatter/generateScatterConfigs';
 
 // ─── Floor (swampbottom) ────────────────────────────────────────────
 
@@ -159,6 +160,23 @@ export const ALGAE_DISTRIBUTION = [
 export const EVEN_DISTRIBUTION = [
   { from: 0, to: 1, weight: 1 },
 ] as const satisfies readonly VerticalBand[];
+
+// ─── Horizontal distribution (landscape) ────────────────────────────
+// Bands are fractions of screen width (0 = left, 1 = right). Mirrors of the
+// vertical presets: dense toward the fish zone on the left, sparse toward
+// the table zone on the right — i.e. right-to-left, same as top-to-bottom.
+
+export const STONE_X_DISTRIBUTION = [
+  { from: 0.25, to: 1, weight: 2 },
+  { from: 0.3, to: 0.55, weight: 3 },
+  { from: 0, to: 0.3, weight: 3 },
+] as const satisfies readonly HorizontalBand[];
+
+export const ALGAE_X_DISTRIBUTION = [
+  { from: 0.45, to: 1, weight: 1 },
+  { from: 0.3, to: 0.45, weight: 2 },
+  { from: 0, to: 0.3, weight: 2 },
+] as const satisfies readonly HorizontalBand[];
 
 // ─── Shadows (shared) ───────────────────────────────────────────────
 

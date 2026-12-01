@@ -15,11 +15,19 @@ import {
 } from '@shopify/react-native-skia';
 import { useDerivedValue } from 'react-native-reanimated';
 import type { CellRoseBudProps } from '../../flower-garden/carrier/FlowerGardenWordSpriteTableLayer/components/CellRoseBud';
+import { TINT_FLASH_MS } from '../../flower-garden/carrier/FlowerGardenWordSpriteTableLayer/config/flowerTableLayerConfig';
+import {
+  computeRoseFlashUniforms,
+  ROSE_FLASH_CREST_BOOST,
+  ROSE_FLASH_PRESETS,
+} from '../../flower-garden/carrier/FlowerGardenWordSpriteTableLayer/presets/roseFlashPresets';
 import { SWAMP_LILY_SKSL } from '../shaders/swampLily.sksl';
 import type { SwampThemeImages } from '../core/assets/swampThemeAssets';
 import type { SwampDropParticles } from '../scenery/useDropParticles';
-import { computeLilyOscillation } from './lilyOscillation';
-
+import {
+  computeLilyOscillation,
+  computeLilyTapWobble,
+} from './lilyOscillation';
 const LILY_HUES = [
   [1, 0.42, 0.66],
   [0.38, 0.62, 1],
@@ -64,16 +72,21 @@ const SWAMP_LEAF_TINTS = [
   [0.92, 0.8, 0.33],
 ] as const;
 
+/** Bright rosy click-flash shade (replaces the garden's blue primary flash). */
+const LILY_FLASH_ROSY = [1.5, 0.5, 0.95] as const;
+const LILY_FLASH_ROSY_CREST = [
+  Math.min(1.6, LILY_FLASH_ROSY[0] * ROSE_FLASH_CREST_BOOST),
+  Math.min(1.6, LILY_FLASH_ROSY[1] * ROSE_FLASH_CREST_BOOST),
+  Math.min(1.6, LILY_FLASH_ROSY[2] * ROSE_FLASH_CREST_BOOST),
+] as const;
+
 const SPRITE_SAMPLING = {
   filter: FilterMode.Linear,
   mipmap: MipmapMode.Linear,
 } as const;
 
 const OUTER_RING_SHADOW_COLOR_MATRIX = [
-  0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0,
-  0, 0, 0, 1, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0,
 ];
 
 type LilyDrop = {
@@ -310,6 +323,7 @@ function useLilyOscillation({
   clock,
   dropParticles,
   interactionActive,
+  tintFlashUntil,
 }: Pick<
   CellLilyProps,
   | 'config'
@@ -318,10 +332,11 @@ function useLilyOscillation({
   | 'clock'
   | 'dropParticles'
   | 'interactionActive'
+  | 'tintFlashUntil'
 >) {
   const index = config.index;
-  return useDerivedValue(() =>
-    computeLilyOscillation(
+  return useDerivedValue(() => {
+    const sway = computeLilyOscillation(
       layoutX.value[index] ?? 0,
       layoutY.value[index] ?? 0,
       dropParticles.waveCenters.value,
@@ -331,8 +346,19 @@ function useLilyOscillation({
       dropParticles.waveDecay,
       (interactionActive?.value ?? 0) > 0,
       clock.value / 1000,
-    ),
-  );
+    );
+    const tap = computeLilyTapWobble(
+      clock.value,
+      tintFlashUntil.value[index] ?? 0,
+      TINT_FLASH_MS,
+    );
+    return {
+      directionX: sway.directionX,
+      directionY: sway.directionY,
+      offsetX: sway.offsetX + tap.offsetX,
+      offsetY: sway.offsetY + tap.offsetY,
+    };
+  });
 }
 
 export function CellLilyLeafShadow({
@@ -343,6 +369,7 @@ export function CellLilyLeafShadow({
   lilyImages,
   dropParticles,
   interactionActive,
+  tintFlashUntil,
 }: CellLilyProps) {
   const index = config.index;
   const leaves = [
@@ -361,6 +388,7 @@ export function CellLilyLeafShadow({
     clock,
     dropParticles,
     interactionActive,
+    tintFlashUntil,
   });
   const cx = useDerivedValue(
     () =>
@@ -397,6 +425,7 @@ function CellLilyLeaf({
   dropImages,
   dropParticles,
   interactionActive,
+  tintFlashUntil,
 }: CellLilyProps) {
   const index = config.index;
   const leaves = [
@@ -428,6 +457,7 @@ function CellLilyLeaf({
     clock,
     dropParticles,
     interactionActive,
+    tintFlashUntil,
   });
 
   const leafTransform = useDerivedValue(() => {
@@ -528,6 +558,8 @@ function CellLilyFlower({
   layoutScaleMin,
   layoutScaleMax,
   clock,
+  tintFlashPreset,
+  tintFlashUntil,
   lilyImages,
   dropImages,
   dropParticles,
@@ -554,6 +586,7 @@ function CellLilyFlower({
     clock,
     dropParticles,
     interactionActive,
+    tintFlashUntil,
   });
 
   const uniforms = useDerivedValue(() => {
@@ -566,6 +599,21 @@ function CellLilyFlower({
     const range = max - min;
     const openness =
       range > 1e-6 ? Math.max(0, Math.min(1, (scale - min) / range)) : 0;
+    const preset = tintFlashPreset.value[index] ?? -1;
+    const clickFlash = computeRoseFlashUniforms(
+      clock.value,
+      tintFlashUntil.value[index] ?? 0,
+      preset,
+      TINT_FLASH_MS,
+    );
+    const flash =
+      clickFlash.flashActive === 1 && preset === ROSE_FLASH_PRESETS.primary
+        ? {
+            ...clickFlash,
+            flashColor: LILY_FLASH_ROSY,
+            flashCrestColor: LILY_FLASH_ROSY_CREST,
+          }
+        : clickFlash;
 
     return {
       x: centerX - size / 2 + lilyOscillation.value.offsetX,
@@ -586,6 +634,14 @@ function CellLilyFlower({
       centerBulge: (1 - openness) * CENTER_BULGE_MAX,
       centerRotation: openness * centerRotationRate,
       flowerTint: hue,
+      flashActive: flash.flashActive,
+      flashColor: flash.flashColor,
+      flashCrestColor: flash.flashCrestColor,
+      flashWave: flash.flashWave,
+      flashBaseStrength: flash.flashBaseStrength,
+      flashWaveStrength: flash.flashWaveStrength,
+      flashWaveRadiusPeriods: flash.flashWaveRadiusPeriods,
+      flashBrightnessBoost: flash.flashBrightnessBoost,
     };
   });
 

@@ -208,7 +208,9 @@ export function useRoamerCaptureFlow({
 
   const startBurst = useCallback(
     (intent: BurstIntentValue = BurstIntent.Release) => {
-      if (intent === BurstIntent.Release && phase.value === BubblePhase.Idle) {
+      // Any pop (tap release or match escape) cross-fades the overlay clone
+      // back into the pool layer, which renders below algae and lilies.
+      if (phase.value === BubblePhase.Idle) {
         releaseProgressSv.value = withTiming(1, {
           duration: BUBBLE_BURST_DURATION_MS,
         });
@@ -428,6 +430,8 @@ export function useRoamerCaptureFlow({
       rotations={bubbleRotations}
       captureActive={selection != null}
       captureKey={selection?.fishIndex ?? -1}
+      word={selection?.word ?? ''}
+      targetDiameter={targetDiameter}
       onCaptureDismissed={handleCaptureOverlayDismissed}
     />
   );

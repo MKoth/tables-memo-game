@@ -2,12 +2,12 @@ import { bubbleDeformUniformDefaults } from '../../shaders/bubbleDeform.sksl';
 
 const defaults = bubbleDeformUniformDefaults;
 
-/** Neutral tint — table / roamer bubbles keep shader defaults. */
+/** Warm brown tint — matches murky swamp palette, counteracts green texture. */
 export const BUBBLE_NEUTRAL_TINT = {
-  tintR: defaults.tintA[0],
-  tintG: defaults.tintA[1],
-  tintB: defaults.tintA[2],
-  tintStrength: defaults.tintStrength,
+  tintR: 0.72,
+  tintG: 0.58,
+  tintB: 0.38,
+  tintStrength: 0.5,
 } as const;
 
 export const BUBBLE_ENTER_DURATION_MS = 500;
@@ -39,7 +39,7 @@ export const BUBBLE_SPAWN_OFFSET_Y = 0.55;
 
 export { ROAMER_FISH_LENGTH } from '../config/roamerInstanceConfig';
 
-export const BUBBLE_IDLE_OPACITY = 0.68;
+export const BUBBLE_IDLE_OPACITY = 0.9;
 
 /** More opaque bubbles for the word-transformation exercise only. */
 export const WORD_TRANSFORMATION_BUBBLE_OPACITY = 0.78;

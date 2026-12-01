@@ -6,7 +6,14 @@ import type { SwampThemeImages } from '../core/assets/swampThemeAssets';
 import { SwampThemeFloorCanvas } from './seafloor/SwampThemeFloorCanvas';
 import { useScatterConfigs } from './scatter/useScatterConfigs';
 import { AlgaeScatterLayer, StoneScatterLayer } from './shaderInstances';
-import { ALGAE_SCATTER_PARAMS, ALGAE_DISTRIBUTION, STONE_SCATTER_PARAMS, STONE_DISTRIBUTION } from './params';
+import {
+  ALGAE_SCATTER_PARAMS,
+  ALGAE_DISTRIBUTION,
+  ALGAE_X_DISTRIBUTION,
+  STONE_SCATTER_PARAMS,
+  STONE_DISTRIBUTION,
+  STONE_X_DISTRIBUTION,
+} from './params';
 import type { useDropParticles } from './useDropParticles';
 import { GoldfishRoamerLayer } from '../roamer/GoldfishRoamerLayer';
 
@@ -27,6 +34,8 @@ type SwampThemeSceneryBackgroundProps = {
   particles: ReturnType<typeof useDropParticles>;
   dimOverlay?: boolean;
   algaeLayerGeneration?: number;
+  /** Landscape: distribute decor left-to-right instead of top-to-bottom. */
+  isLandscape?: boolean;
 };
 
 function SwampDecorScatter({
@@ -49,6 +58,7 @@ function SwampDecorScatter({
   showStones,
   showAlgae,
   algaeLayerGeneration,
+  isLandscape,
 }: {
   stoneImages: SwampThemeImages['stones'];
   algaeImages: SwampThemeImages['algae'];
@@ -69,20 +79,24 @@ function SwampDecorScatter({
   showStones: boolean;
   showAlgae: boolean;
   algaeLayerGeneration?: number;
+  /** Landscape: distribute decor left-to-right instead of top-to-bottom. */
+  isLandscape?: boolean;
 }) {
   const stoneVariants = Object.keys(stoneImages).length;
   const algaeVariants = Object.keys(algaeImages).length;
 
   const stoneConfigs = useScatterConfigs({
     ...STONE_SCATTER_PARAMS,
-    yBands: STONE_DISTRIBUTION,
+    yBands: isLandscape ? undefined : STONE_DISTRIBUTION,
+    xBands: isLandscape ? STONE_X_DISTRIBUTION : undefined,
     variantCount: stoneVariants,
     seed: 'swamp-stones-v1',
   });
 
   const algaeConfigs = useScatterConfigs({
     ...ALGAE_SCATTER_PARAMS,
-    yBands: ALGAE_DISTRIBUTION,
+    yBands: isLandscape ? undefined : ALGAE_DISTRIBUTION,
+    xBands: isLandscape ? ALGAE_X_DISTRIBUTION : undefined,
     variantCount: algaeVariants,
     seed: 'swamp-algae-v1',
   });
@@ -112,7 +126,7 @@ function SwampDecorScatter({
             words={goldfishWords}
             interactive={goldfishInteractive}
           />
-      )}
+        )}
       {showAlgae && (
         <AlgaeScatterLayer
           key={algaeLayerGeneration}
@@ -148,6 +162,7 @@ export function SwampThemeSceneryBackground({
   particles,
   dimOverlay = false,
   algaeLayerGeneration,
+  isLandscape = false,
 }: SwampThemeSceneryBackgroundProps) {
   const showStones = stoneImages != null;
   const showAlgae = algaeImages != null;
@@ -189,6 +204,7 @@ export function SwampThemeSceneryBackground({
             showStones={showStones}
             showAlgae={showAlgae}
             algaeLayerGeneration={algaeLayerGeneration}
+            isLandscape={isLandscape}
           />
         )}
       {dimOverlay && (

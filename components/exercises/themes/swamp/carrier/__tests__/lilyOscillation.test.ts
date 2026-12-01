@@ -1,4 +1,7 @@
-import { computeLilyOscillation } from '../lilyOscillation';
+import {
+  computeLilyOscillation,
+  computeLilyTapWobble,
+} from '../lilyOscillation';
 
 describe('computeLilyOscillation', () => {
   it('sways when the wavefront passes near the lily', () => {
@@ -94,5 +97,44 @@ describe('computeLilyOscillation', () => {
     expect(expired.offsetY).toBe(0);
     expect(interrupted.offsetX).toBe(0);
     expect(interrupted.offsetY).toBe(0);
+  });
+});
+
+describe('computeLilyTapWobble', () => {
+  const DURATION = 800;
+
+  it('jiggles while the click flash is active', () => {
+    const wobble = computeLilyTapWobble(1100, 1000 + DURATION, DURATION);
+
+    expect(Math.abs(wobble.offsetX) + Math.abs(wobble.offsetY)).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it('rests before the flash starts and after it ends', () => {
+    const before = computeLilyTapWobble(900, 1000 + DURATION, DURATION);
+    const after = computeLilyTapWobble(
+      1000 + DURATION,
+      1000 + DURATION,
+      DURATION,
+    );
+    const never = computeLilyTapWobble(1500, 0, DURATION);
+
+    expect(before).toEqual({ offsetX: 0, offsetY: 0 });
+    expect(after).toEqual({ offsetX: 0, offsetY: 0 });
+    expect(never).toEqual({ offsetX: 0, offsetY: 0 });
+  });
+
+  it('decays toward the end of the flash', () => {
+    const early = computeLilyTapWobble(1000 + 100, 1000 + DURATION, DURATION);
+    const late = computeLilyTapWobble(
+      1000 + DURATION - 1,
+      1000 + DURATION,
+      DURATION,
+    );
+
+    expect(Math.abs(late.offsetX) + Math.abs(late.offsetY)).toBeLessThanOrEqual(
+      Math.abs(early.offsetX) + Math.abs(early.offsetY) + 1e-9,
+    );
   });
 });

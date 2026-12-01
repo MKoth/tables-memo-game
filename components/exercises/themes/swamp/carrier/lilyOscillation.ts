@@ -10,6 +10,11 @@ export const LILY_SWAY_FREQUENCY = 2.4;
 export const LILY_SWAY_DISTANCE_DECAY = 0.4;
 export const LILY_SWAY_MAX_DISTANCE = 100;
 
+/** Tap wobble amplitude in px — stronger than drop sway for tactile feedback. */
+export const LILY_TAP_WOBBLE_AMPLITUDE = 4;
+/** Tap wobble frequency in Hz — slightly snappier than drop sway. */
+export const LILY_TAP_WOBBLE_FREQUENCY = 3.2;
+
 export type LilyOscillation = {
   directionX: number;
   directionY: number;
@@ -96,8 +101,10 @@ export function computeLilyOscillation(
   const fade = (1 - progress) * (1 - progress);
   const strength = (waveStrengths[nearestWaveIndex] ?? 0) / DROP_WAVE_STRENGTH;
   const wavefrontInfluence = Math.exp(
-    -((nearestWavefrontDelta * nearestWavefrontDelta) /
-      (DROP_WAVE_WIDTH * DROP_WAVE_WIDTH)),
+    -(
+      (nearestWavefrontDelta * nearestWavefrontDelta) /
+      (DROP_WAVE_WIDTH * DROP_WAVE_WIDTH)
+    ),
   );
   const offset =
     Math.sin(ageSeconds * Math.PI * 2 * LILY_SWAY_FREQUENCY) *
@@ -112,5 +119,35 @@ export function computeLilyOscillation(
     directionY,
     offsetX: directionX * offset,
     offsetY: directionY * offset,
+  };
+}
+
+/**
+ * Short decaying jiggle driven by the click-flash timer, so a tapped lily
+ * vibrates the same way it does when a drop wave passes. Pure function of
+ * the flash window — no plumbing needed beyond the already-shared flash
+ * trigger timestamps.
+ */
+export function computeLilyTapWobble(
+  clockMs: number,
+  flashUntilMs: number,
+  flashDurationMs: number,
+): { offsetX: number; offsetY: number } {
+  'worklet';
+  const resting = { offsetX: 0, offsetY: 0 };
+  if (flashUntilMs <= 0 || flashDurationMs <= 0 || clockMs >= flashUntilMs) {
+    return resting;
+  }
+  const elapsedMs = clockMs - (flashUntilMs - flashDurationMs);
+  if (elapsedMs < 0) {
+    return resting;
+  }
+  const t = Math.min(1, elapsedMs / flashDurationMs);
+  const envelope = (1 - t) * (1 - t);
+  const phase = (elapsedMs / 1000) * Math.PI * 2 * LILY_TAP_WOBBLE_FREQUENCY;
+  return {
+    offsetX: Math.sin(phase) * LILY_TAP_WOBBLE_AMPLITUDE * envelope,
+    offsetY:
+      Math.cos(phase * 0.85) * LILY_TAP_WOBBLE_AMPLITUDE * 0.7 * envelope,
   };
 }

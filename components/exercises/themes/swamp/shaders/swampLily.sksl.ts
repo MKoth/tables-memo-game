@@ -11,6 +11,14 @@ uniform float centerScale;
 uniform float centerBulge;
 uniform float centerRotation;
 uniform float3 flowerTint;
+uniform float flashActive;
+uniform float3 flashColor;
+uniform float3 flashCrestColor;
+uniform float flashWave;
+uniform float flashBaseStrength;
+uniform float flashWaveStrength;
+uniform float flashWaveRadiusPeriods;
+uniform float flashBrightnessBoost;
 uniform shader ringTexture1;
 uniform shader ringTexture2;
 uniform shader ringTexture3;
@@ -112,6 +120,19 @@ half4 main(float2 fragCoord) {
   color = over(color, sampleFlower2(fragCoord, 0.9));
   color = over(color, sampleFlower3(fragCoord, 1.0));
   color = over(color, sampleCenter(fragCoord));
+
+  if (flashActive > 0.5) {
+    float2 lilyCenter = float2(x, y) + float2(size, size) * 0.5;
+    float lilyHalf = size * 0.5;
+    float r = lilyHalf > 0.0 ? length(fragCoord - lilyCenter) / lilyHalf : 0.0;
+    half lum = max(max(color.r, color.g), color.b);
+    half3 baseShade = half3(flashColor) * lum * flashBrightnessBoost;
+    color.rgb = mix(color.rgb, baseShade, half(flashBaseStrength));
+    float rNorm = min(r, 1.0);
+    float wave = 0.5 + 0.5 * cos(6.2831853 * (flashWave - rNorm * flashWaveRadiusPeriods));
+    half3 crest = half3(flashCrestColor) * lum * flashBrightnessBoost;
+    color.rgb = mix(color.rgb, crest, half(wave * flashWaveStrength));
+  }
   return color;
 }
 `;

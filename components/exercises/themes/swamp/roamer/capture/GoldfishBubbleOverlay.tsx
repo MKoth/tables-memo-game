@@ -1,16 +1,19 @@
-import { useLayoutEffect, useRef } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Canvas, Group } from '@shopify/react-native-skia';
+import React, { useLayoutEffect, useMemo, useRef } from 'react';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Canvas, Glyphs, Group, matchFont, vec } from '@shopify/react-native-skia';
 import type { SkImage } from '@shopify/react-native-skia';
 import type { SharedValue } from 'react-native-reanimated';
 import { useDerivedValue } from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
-import { useExerciseClock } from '../../../../core';
+import { useExerciseClock, useExerciseLayout } from '../../../../core';
 import { useBubbleTapGesture } from '../gestures/useBubbleTapGesture';
 import { BubbleInstance } from '../bubbles/BubbleInstance';
 import type { BubbleAnimState, BurstIntentValue } from '../bubbles/bubbleAnimTypes';
 
 const SHARED_BUBBLE_WOBBLE_PHASE = 0;
+const LABEL_STROKE_WIDTH = 2;
+const LABEL_FILL_COLOR = '#ffffff';
+const LABEL_STROKE_COLOR = '#0a2840';
 
 export function GoldfishBubbleOverlay({
   anim,
@@ -23,6 +26,8 @@ export function GoldfishBubbleOverlay({
   rotations,
   captureActive,
   captureKey,
+  word,
+  targetDiameter,
   onCaptureDismissed,
 }: {
   anim: SharedValue<BubbleAnimState>;
@@ -35,9 +40,12 @@ export function GoldfishBubbleOverlay({
   rotations: { back: number; front: number };
   captureActive: boolean;
   captureKey: number;
+  word: string;
+  targetDiameter: number;
   onCaptureDismissed: () => void;
 }) {
   const { width, height } = useWindowDimensions();
+  const { labelRotationRad } = useExerciseLayout();
   const clock = useExerciseClock();
   const wasCaptureActive = useRef(false);
 
@@ -75,7 +83,47 @@ export function GoldfishBubbleOverlay({
   });
   const backOpacity = useDerivedValue(() => anim.value.opacity * 0.76);
   const frontOpacity = useDerivedValue(() => anim.value.opacity * 0.96);
+  const labelOpacity = useDerivedValue(() => anim.value.labelOpacity);
   const tapGesture = useBubbleTapGesture({ anim, phase, escapeActive, startBurst });
+
+  const fontFamily = Platform.select({ ios: 'Helvetica', default: 'sans-serif' });
+  const font = useMemo(
+    () =>
+      matchFont({
+        fontFamily,
+        fontSize: Math.max(18, targetDiameter * 0.09),
+        fontWeight: '600',
+      }),
+    [fontFamily, targetDiameter],
+  );
+
+  const staticGlyphs = useMemo(() => {
+    if (word.length === 0) return [];
+    const textWidth = font.getTextWidth(word);
+    const metrics = font.getMetrics();
+    const labelOffsetX = targetDiameter * 0.5 - textWidth * 0.5;
+    const labelOffsetY =
+      targetDiameter * 0.5 - (metrics.ascent + metrics.descent) * 0.5;
+    const ids = font.getGlyphIDs(word);
+    const widths = font.getGlyphWidths(ids);
+    let x = labelOffsetX;
+    return ids.map((id, i) => {
+      const pos = vec(x, labelOffsetY);
+      x += widths[i] ?? 0;
+      return { id, pos };
+    });
+  }, [font, word, targetDiameter]);
+
+  const labelTransform = useDerivedValue(() => {
+    const { centerX, centerY, diameter } = anim.value;
+    return [
+      { translateX: centerX },
+      { translateY: centerY },
+      { rotate: labelRotationRad },
+      { translateX: -diameter * 0.5 },
+      { translateY: -diameter * 0.5 },
+    ];
+  });
 
   if (width === 0 || height === 0) return null;
 
@@ -108,6 +156,17 @@ export function GoldfishBubbleOverlay({
             centerClear={0.3}
             rimClear={0.9}
           />
+        </Group>
+        <Group transform={labelTransform} opacity={labelOpacity}>
+          <Group
+            style="stroke"
+            strokeWidth={LABEL_STROKE_WIDTH}
+            strokeJoin="round"
+            strokeCap="round"
+            color={LABEL_STROKE_COLOR}>
+            <Glyphs font={font} glyphs={staticGlyphs} />
+          </Group>
+          <Glyphs font={font} glyphs={staticGlyphs} color={LABEL_FILL_COLOR} />
         </Group>
       </Canvas>
       {interactive && (

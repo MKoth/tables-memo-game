@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSwampThemeAssetsContext } from '../core/providers/SwampThemeAssetsProvider';
-import { useExerciseClock } from '../../../core';
+import { useExerciseClock, useExerciseLayout } from '../../../core';
 import { SwampThemeSceneryBackground } from './SwampThemeSceneryBackground';
 import { useDropParticles, type SwampDropParticles } from './useDropParticles';
 import { DropLayer } from './DropLayer';
@@ -20,6 +20,7 @@ function SwampThemeSceneryLayerComponent({
   const { width, height } = useWindowDimensions();
   const { images } = useSwampThemeAssetsContext();
   const clock = useExerciseClock();
+  const { orientation } = useExerciseLayout();
 
   if (width === 0 || height === 0) {
     return null;
@@ -42,6 +43,7 @@ function SwampThemeSceneryLayerComponent({
           clock={clock}
           particles={particles}
           algaeLayerGeneration={algaeLayerGeneration}
+          isLandscape={orientation !== 'portrait'}
         />
       </View>
       <View style={styles.dropOverlay} pointerEvents="none">

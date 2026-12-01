@@ -24,18 +24,14 @@ export function GoldfishRoamerLayer({
   interactive?: boolean;
 }) {
   const { width, height } = useWindowDimensions();
-  const { layoutKey, orientation } = useExerciseLayout();
-  const swimRect = useMemo(
-    () => ({ x: 0, y: height * 0.49, w: width, h: height * 0.51 }),
-    [height, width],
-  );
+  const { layoutKey, orientation, roamerRect } = useExerciseLayout();
   const images = useMemo(() => repeatedImage(image), [image]);
   const masks = useMemo(() => repeatedImage(blankMask), [blankMask]);
   const capture = useRoamerCaptureFlow({
     words,
     width,
     height,
-    roamerRect: swimRect,
+    roamerRect,
     orientation,
     layoutKey,
     images,

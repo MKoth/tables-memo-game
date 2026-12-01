@@ -1,7 +1,12 @@
 import { useMemo } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { createRng, hashSeedString } from './seededRandom';
-import { generateScatterConfigs, type GenerateScatterInput, type VerticalBand } from './generateScatterConfigs';
+import {
+  generateScatterConfigs,
+  type GenerateScatterInput,
+  type HorizontalBand,
+  type VerticalBand,
+} from './generateScatterConfigs';
 import type { ScatterConfig, ScatterTint } from './types';
 
 export type UseScatterConfigsOptions = {
@@ -29,6 +34,8 @@ export type UseScatterConfigsOptions = {
   shadowColor?: ScatterTint;
   /** Vertical distribution bands (fractions of screen height). Omit for even. */
   yBands?: readonly VerticalBand[];
+  /** Horizontal distribution bands (fractions of screen width). Takes precedence over yBands. */
+  xBands?: readonly HorizontalBand[];
   seed?: string;
 };
 
@@ -69,6 +76,7 @@ export function useScatterConfigs(
       shadowOpacity: options.shadowOpacity ?? 0.3,
       shadowColor: options.shadowColor ?? [0.02, 0.03, 0.05],
       yBands: options.yBands,
+      xBands: options.xBands,
     };
 
     return generateScatterConfigs(input);
@@ -98,6 +106,7 @@ export function useScatterConfigs(
     options.shadowOpacity,
     options.shadowColor,
     options.yBands,
+    options.xBands,
     options.seed,
   ]);
 }
