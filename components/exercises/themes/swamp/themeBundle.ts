@@ -4,6 +4,8 @@ import { useSwampThemeAssets } from './core/assets/useSwampThemeAssets';
 import { SwampThemeAssetsProvider } from './core/providers/SwampThemeAssetsProvider';
 import { SwampLoadingBackdrop } from './ui/loading/SwampLoadingBackdrop';
 import { SwampLilyWordSpriteTableLayer } from './carrier/SwampLilyWordSpriteTableLayer';
+import { SwampWordTransformationSceneVisual } from './wordTransformation/components/SwampWordTransformationSceneVisual';
+import { useSwampRoamerEscapeCoordinator } from './roamer/escape/useSwampRoamerEscapeCoordinator';
 
 function Stub() {
   return null;
@@ -31,7 +33,7 @@ export const swampTheme: Theme = {
   },
 
   wordTransformationVisual: {
-    scene: Stub as Theme['wordTransformationVisual']['scene'],
+    scene: SwampWordTransformationSceneVisual as Theme['wordTransformationVisual']['scene'],
   },
 
   roundResolution: {
@@ -47,7 +49,7 @@ export const swampTheme: Theme = {
 
   escape: {
     useRoamerEscapeCoordinator:
-      useNoopStub as unknown as Theme['escape']['useRoamerEscapeCoordinator'],
+      useSwampRoamerEscapeCoordinator as unknown as Theme['escape']['useRoamerEscapeCoordinator'],
   },
 
   tutorial: {

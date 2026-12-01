@@ -74,6 +74,10 @@ export function useRoamerCaptureFlow({
   const [selection, setSelection] = useState<BubbleSelection | null>(null);
   const selectionRef = useRef<BubbleSelection | null>(null);
   selectionRef.current = selection;
+  const pendingDirectCaptureRef = useRef<{
+    word: string;
+    fishIndex: number;
+  } | null>(null);
   const [bubbleRotations, setBubbleRotations] = useState(randomBubbleRotations);
   const [escapeOverlayActive, setEscapeOverlayActive] = useState(false);
   const [poolHiddenFishIndex, setPoolHiddenFishIndex] = useState<number | null>(null);
@@ -446,6 +450,75 @@ export function useRoamerCaptureFlow({
     eliminatedRoamerSv: eliminatedFishSv,
   });
 
+  const getFishIndexForWord = useCallback(
+    (word: string) => sim.runtimeEntries.findIndex(entry => entry.spawn.word === word),
+    [sim.runtimeEntries],
+  );
+
+  const armCaptureByWord = useCallback(
+    (word: string) => {
+      const fishIndex = getFishIndexForWord(word);
+      if (fishIndex < 0) {
+        return false;
+      }
+
+      if (!bubbleCaptureEnabled) {
+        pendingDirectCaptureRef.current = { word, fishIndex };
+        return true;
+      }
+
+      const positions = sim.sharedPositions.value;
+      const originX = positions[fishIndex * 2] ?? 0;
+      const originY = positions[fishIndex * 2 + 1] ?? 0;
+
+      handleFishSelect(word, fishIndex, originX, originY);
+      return true;
+    },
+    [bubbleCaptureEnabled, getFishIndexForWord, handleFishSelect, sim.sharedPositions],
+  );
+
+  const dispatchEscapeTo = useCallback(
+    (targetX: number, targetY: number, hitIdx = -1) => {
+      if (!bubbleCaptureEnabled) {
+        const pending = pendingDirectCaptureRef.current;
+        if (pending == null) {
+          return;
+        }
+
+        const { fishIndex } = pending;
+        const positions = sim.sharedPositions.value;
+        const originX = positions[fishIndex * 2] ?? 0;
+        const originY = positions[fishIndex * 2 + 1] ?? 0;
+
+        cancelTransitionRaf();
+        sim.armCapture(fishIndex, originX, originY);
+        pendingDirectCaptureRef.current = null;
+
+        escapeTargetXSv.value = targetX;
+        escapeTargetYSv.value = targetY;
+        escapeStageSv.value = 0;
+        escapeCompleteTriggeredSv.value = false;
+        escapeOverlayDismissTriggeredSv.value = false;
+        escapeActiveSv.value = true;
+        return;
+      }
+
+      handleMatchSuccess(targetX, targetY, hitIdx);
+    },
+    [
+      bubbleCaptureEnabled,
+      cancelTransitionRaf,
+      escapeActiveSv,
+      escapeCompleteTriggeredSv,
+      escapeOverlayDismissTriggeredSv,
+      escapeStageSv,
+      escapeTargetXSv,
+      escapeTargetYSv,
+      handleMatchSuccess,
+      sim,
+    ],
+  );
+
   return {
     sim,
     selection,
@@ -460,5 +533,8 @@ export function useRoamerCaptureFlow({
     handleFishSelect,
     handleMatchSuccess,
     capturedFish,
+    getFishIndexForWord,
+    armCaptureByWord,
+    dispatchEscapeTo,
   };
 }

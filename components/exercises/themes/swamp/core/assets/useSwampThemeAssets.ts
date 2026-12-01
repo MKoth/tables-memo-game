@@ -9,6 +9,7 @@ import {
   SWAMP_STONE_SOURCES,
   SWAMP_DROP_SOURCES,
   SWAMP_LILY_SOURCES,
+  SWAMP_BUBBLE_SOURCES,
   SWAMP_IMAGE_ASSETS,
 } from './swampThemeAssets';
 
@@ -51,6 +52,7 @@ async function loadPriorityImages(
     algae?: SwampThemeImages['algae'];
     drops?: SwampThemeImages['drops'];
     lilies?: SwampThemeImages['lilies'];
+    bubbles?: SwampThemeImages['bubbles'];
     goldfish?: SkImage;
     goldfishBlankMask?: SkImage;
     algaeBubble?: SkImage;
@@ -61,6 +63,7 @@ async function loadPriorityImages(
   algae: SwampThemeImages['algae'];
   drops: SwampThemeImages['drops'];
   lilies: SwampThemeImages['lilies'];
+  bubbles: SwampThemeImages['bubbles'];
   goldfish: SkImage;
   goldfishBlankMask: SkImage;
   algaeBubble: SkImage;
@@ -132,19 +135,31 @@ async function loadPriorityImages(
     onPartial({ algaeBubble });
     return algaeBubble;
   });
+  const bubblesPromise = Promise.all(
+    SWAMP_BUBBLE_SOURCES.map(([variant, source]) =>
+      track(source).then(image => ({ variant, image })),
+    ),
+  ).then(results => {
+    const bubbles = Object.fromEntries(
+      results.map(({ variant, image }) => [variant, image]),
+    ) as SwampThemeImages['bubbles'];
+    onPartial({ bubbles });
+    return bubbles;
+  });
 
-  const [seafloor, stones, algae, drops, lilies, goldfish, goldfishBlankMask, algaeBubble] = await Promise.all([
+  const [seafloor, stones, algae, drops, lilies, bubbles, goldfish, goldfishBlankMask, algaeBubble] = await Promise.all([
     seafloorPromise,
     stonesPromise,
     algaePromise,
     dropsPromise,
     liliesPromise,
+    bubblesPromise,
     goldfishPromise,
     goldfishBlankMaskPromise,
     algaeBubblePromise,
   ]);
 
-  return { seafloor, stones, algae, drops, lilies, goldfish, goldfishBlankMask, algaeBubble };
+  return { seafloor, stones, algae, drops, lilies, bubbles, goldfish, goldfishBlankMask, algaeBubble };
 }
 
 export function useSwampThemeAssets(): SwampThemeAssets {
@@ -226,6 +241,7 @@ export function useSwampThemeAssets(): SwampThemeAssets {
             algae: priority.algae,
             drops: priority.drops,
             lilies: priority.lilies,
+            bubbles: priority.bubbles,
             goldfish: priority.goldfish,
             goldfishBlankMask: priority.goldfishBlankMask,
             algaeBubble: priority.algaeBubble,

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useLayoutEffect, useMemo, type RefObject } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { SkImage } from '@shopify/react-native-skia';
 import { useExerciseLayout } from '../../../core';
@@ -10,18 +10,34 @@ function repeatedImage(image: SkImage): Record<RoamerImageKey, SkImage> {
   return { goldfish: image };
 }
 
+export type GoldfishRoamerController = {
+  getFishIndexForWord: (word: string) => number;
+  armCaptureByWord: (word: string) => boolean;
+  dispatchEscapeTo: (targetX: number, targetY: number, hitIdx?: number) => void;
+};
+
 export function GoldfishRoamerLayer({
   image,
   blankMask,
   bubbleImage,
   words,
   interactive = true,
+  bubbleCaptureEnabled = true,
+  bubbleTarget,
+  controllerRef,
 }: {
   image: SkImage;
   blankMask: SkImage;
   bubbleImage: SkImage;
   words: string[];
   interactive?: boolean;
+  bubbleCaptureEnabled?: boolean;
+  bubbleTarget?: {
+    centerX: number;
+    centerY: number;
+    diameter?: number;
+  };
+  controllerRef?: RefObject<GoldfishRoamerController | null>;
 }) {
   const { width, height } = useWindowDimensions();
   const { layoutKey, orientation, roamerRect } = useExerciseLayout();
@@ -37,7 +53,24 @@ export function GoldfishRoamerLayer({
     images,
     masks,
     bubbleImage,
+    bubbleCaptureEnabled,
+    bubbleTarget,
   });
+
+  const controller = useMemo<GoldfishRoamerController>(
+    () => ({
+      getFishIndexForWord: capture.getFishIndexForWord,
+      armCaptureByWord: capture.armCaptureByWord,
+      dispatchEscapeTo: capture.dispatchEscapeTo,
+    }),
+    [capture.getFishIndexForWord, capture.armCaptureByWord, capture.dispatchEscapeTo],
+  );
+
+  useLayoutEffect(() => {
+    if (controllerRef != null) {
+      controllerRef.current = controller;
+    }
+  }, [controller, controllerRef]);
 
   if (width === 0 || height === 0) return null;
 

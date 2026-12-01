@@ -146,7 +146,7 @@ describe('deriveSceneState', () => {
     });
 
     expect(state.lettersInteractive).toBe(false);
-    expect(state.variantPicker.interactive).toBe(false);
+    expect(state.variantPicker.interactive).toBe(true);
     expect(state.variantPicker.visible).toBe(true);
     expect(state.insertAnimation).toBe(insertAnimation);
 

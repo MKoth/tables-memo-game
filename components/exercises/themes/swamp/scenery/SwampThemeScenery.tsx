@@ -1,21 +1,26 @@
-import React from 'react';
+import React, { type RefObject } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSwampThemeAssetsContext } from '../core/providers/SwampThemeAssetsProvider';
 import { useExerciseClock, useExerciseLayout } from '../../../core';
 import { SwampThemeSceneryBackground } from './SwampThemeSceneryBackground';
 import { useDropParticles, type SwampDropParticles } from './useDropParticles';
 import { DropLayer } from './DropLayer';
+import type { GoldfishRoamerController } from '../roamer/GoldfishRoamerLayer';
 
 function SwampThemeSceneryLayerComponent({
   algaeLayerGeneration,
   particles,
   goldfishWords,
   goldfishInteractive,
+  goldfishControllerRef,
+  goldfishBubbleCaptureEnabled,
 }: {
   algaeLayerGeneration?: number;
   particles: SwampDropParticles;
   goldfishWords?: string[];
   goldfishInteractive?: boolean;
+  goldfishControllerRef?: RefObject<GoldfishRoamerController | null>;
+  goldfishBubbleCaptureEnabled?: boolean;
 }) {
   const { width, height } = useWindowDimensions();
   const { images } = useSwampThemeAssetsContext();
@@ -38,6 +43,8 @@ function SwampThemeSceneryLayerComponent({
           algaeBubbleImage={images.algaeBubble}
           goldfishWords={goldfishWords}
           goldfishInteractive={goldfishInteractive}
+          goldfishControllerRef={goldfishControllerRef}
+          goldfishBubbleCaptureEnabled={goldfishBubbleCaptureEnabled}
           width={width}
           height={height}
           clock={clock}

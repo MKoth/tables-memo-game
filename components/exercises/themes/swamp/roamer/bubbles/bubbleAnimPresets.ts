@@ -42,7 +42,7 @@ export { ROAMER_FISH_LENGTH } from '../config/roamerInstanceConfig';
 export const BUBBLE_IDLE_OPACITY = 0.9;
 
 /** More opaque bubbles for the word-transformation exercise only. */
-export const WORD_TRANSFORMATION_BUBBLE_OPACITY = 0.78;
+export const WORD_TRANSFORMATION_BUBBLE_OPACITY = 0.98;
 
 export const BUBBLE_FISH_SCALE = 1.22;
 export const BUBBLE_SHADOW_OFFSET_MULT = 1.6;

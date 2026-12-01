@@ -290,4 +290,78 @@ describe('wordTransformationCore', () => {
 
     expect(onSequenceComplete).toHaveBeenCalledWith(SEQUENTIAL_INSERT_SEQUENCE, 'hablar');
   });
+
+  it('queues sequential taps during fly and plays them in order', () => {
+    const { core, onSequenceComplete } = createTestCore(SEQUENTIAL_INSERT_SEQUENCE);
+    const snapshot = core.getSnapshot();
+    const firstChoice = snapshot.variantPickerItems.find((item) => item.label === 'a')!;
+    const secondChoice = snapshot.variantPickerItems.find((item) => item.label === 'r')!;
+
+    core.handleVariantPress(firstChoice, { centerX: 10, centerY: 20, diameter: 30 });
+    expect(core.getSnapshot().insertAnimation?.char).toBe('a');
+
+    core.handleVariantPress(secondChoice, { centerX: 11, centerY: 21, diameter: 30 });
+    expect(core.getSnapshot().pickerHiddenItemIds.has(secondChoice.id)).toBe(true);
+    expect(core.getSnapshot().currentWord).toBe('habl');
+
+    jest.advanceTimersByTime(INSERT_RESERVE_MS + INSERT_FLY_MS + INSERT_LAND_HANDOFF_MS);
+
+    expect(core.getSnapshot().currentWord).toBe('habla');
+    expect(core.getSnapshot().insertAnimation?.char).toBe('r');
+
+    const remainingWrongCount = core
+      .getSnapshot()
+      .variantPickerItems.filter((item) => item.id !== firstChoice.id && item.id !== secondChoice.id)
+      .length;
+    const finalizeDelay =
+      INSERT_RESERVE_MS +
+      INSERT_FLY_MS +
+      Math.max(0, remainingWrongCount - 1) * VARIANT_POP_STAGGER_MS +
+      BUBBLE_BURST_DURATION_MS +
+      VARIANT_POP_SETTLE_MS;
+    jest.advanceTimersByTime(finalizeDelay);
+
+    expect(onSequenceComplete).toHaveBeenCalledWith(SEQUENTIAL_INSERT_SEQUENCE, 'hablar');
+  });
+
+  it('flashes wrong immediately during fly and ignores duplicate queued taps', () => {
+    const playWrong = jest.fn();
+    const { core } = createTestCore(SEQUENTIAL_INSERT_SEQUENCE, { playWrong });
+    const snapshot = core.getSnapshot();
+    const firstChoice = snapshot.variantPickerItems.find((item) => item.label === 'a')!;
+    const secondChoice = snapshot.variantPickerItems.find((item) => item.label === 'r')!;
+    const wrongChoice = snapshot.variantPickerItems.find((item) => item.label !== 'a' && item.label !== 'r')!;
+
+    core.handleVariantPress(firstChoice, { centerX: 10, centerY: 20, diameter: 30 });
+
+    core.handleVariantPress(wrongChoice, { centerX: 12, centerY: 22, diameter: 30 });
+    expect(playWrong).toHaveBeenCalled();
+    expect(core.getSnapshot().wrongItemId).toBe(wrongChoice.id);
+
+    core.handleVariantPress(secondChoice, { centerX: 11, centerY: 21, diameter: 30 });
+    core.handleVariantPress(secondChoice, { centerX: 11, centerY: 21, diameter: 30 });
+    const hidden = core.getSnapshot().pickerHiddenItemIds;
+    expect(hidden.has(firstChoice.id)).toBe(true);
+    expect(hidden.has(secondChoice.id)).toBe(true);
+
+    jest.advanceTimersByTime(INSERT_RESERVE_MS + INSERT_FLY_MS + INSERT_LAND_HANDOFF_MS);
+    expect(core.getSnapshot().currentWord).toBe('habla');
+  });
+
+  it('flashes wrong whole-word taps during fly instead of blocking', () => {
+    const playWrong = jest.fn();
+    const { core } = createTestCore(INSERT_SEQUENCE, { playWrong });
+
+    core.handleVariantPress(
+      { id: 'o', label: 'o' },
+      { centerX: 10, centerY: 20, diameter: 30 },
+    );
+
+    core.handleVariantPress(
+      { id: 'as', label: 'as' },
+      { centerX: 10, centerY: 20, diameter: 30 },
+    );
+    expect(playWrong).toHaveBeenCalled();
+    expect(core.getSnapshot().wrongItemId).toBe('as');
+  });
 });

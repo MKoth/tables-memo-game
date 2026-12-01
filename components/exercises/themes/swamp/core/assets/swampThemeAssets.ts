@@ -4,6 +4,15 @@ export const SWAMP_IMAGE_ASSETS = {
   goldfish: require('../../../../../../assets/images/swamp_theme/goldfish/goldfish.png'),
   goldfishBlankMask: require('../../../../../../assets/images/swamp_theme/goldfish/blank-mask.png'),
   algaeBubble: require('../../../../../../assets/images/swamp_theme/bubble/algae-bubble-top.png'),
+  bubbles: {
+    1: require('../../../../../../assets/images/swamp_theme/bubble/bubble1.png'),
+    2: require('../../../../../../assets/images/swamp_theme/bubble/bubble2.png'),
+    3: require('../../../../../../assets/images/swamp_theme/bubble/bubble3.png'),
+    4: require('../../../../../../assets/images/swamp_theme/bubble/bubble4.png'),
+    5: require('../../../../../../assets/images/swamp_theme/bubble/bubble5.png'),
+    6: require('../../../../../../assets/images/swamp_theme/bubble/bubble6.png'),
+    7: require('../../../../../../assets/images/swamp_theme/bubble/bubble7.png'),
+  },
   seafloor: require('../../../../../../assets/images/swamp_theme/seafloor/swampbottom.png'),
   stones: {
     1: require('../../../../../../assets/images/swamp_theme/stones/swamp_stone1.png'),
@@ -62,11 +71,13 @@ export type StoneVariant = keyof typeof SWAMP_IMAGE_ASSETS.stones;
 export type AlgaeVariant = keyof typeof SWAMP_IMAGE_ASSETS.algae;
 export type DropVariant = keyof typeof SWAMP_IMAGE_ASSETS.drops;
 export type LilyAssetKey = keyof typeof SWAMP_IMAGE_ASSETS.lillies;
+export type BubbleVariant = keyof typeof SWAMP_IMAGE_ASSETS.bubbles;
 
 export type SwampThemeImages = {
   goldfish: SkImage;
   goldfishBlankMask: SkImage;
   algaeBubble: SkImage;
+  bubbles: Record<BubbleVariant, SkImage>;
   seafloor: SkImage;
   stones: Record<StoneVariant, SkImage>;
   algae: Record<AlgaeVariant, SkImage>;
@@ -131,8 +142,19 @@ export const SWAMP_LILY_SOURCES: Array<[LilyAssetKey, number]> = [
   ['leaf5', SWAMP_IMAGE_ASSETS.lillies.leaf5],
 ];
 
+export const SWAMP_BUBBLE_SOURCES: Array<[BubbleVariant, number]> = [
+  [1, SWAMP_IMAGE_ASSETS.bubbles[1]],
+  [2, SWAMP_IMAGE_ASSETS.bubbles[2]],
+  [3, SWAMP_IMAGE_ASSETS.bubbles[3]],
+  [4, SWAMP_IMAGE_ASSETS.bubbles[4]],
+  [5, SWAMP_IMAGE_ASSETS.bubbles[5]],
+  [6, SWAMP_IMAGE_ASSETS.bubbles[6]],
+  [7, SWAMP_IMAGE_ASSETS.bubbles[7]],
+];
+
 export const SWAMP_IMAGE_COUNT =
   4 +
+  SWAMP_BUBBLE_SOURCES.length +
   SWAMP_STONE_SOURCES.length +
   SWAMP_ALGAE_SOURCES.length +
   SWAMP_DROP_SOURCES.length +

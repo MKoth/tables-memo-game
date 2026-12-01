@@ -133,7 +133,8 @@ export function deriveSceneState({
     (snapshot.mode === 'insert' || snapshot.insertAnimation != null) &&
     !context.transitioning &&
     context.wordTransition == null;
-  const pickerInteractive = snapshot.insertAnimation == null;
+  const pickerInteractive =
+    !context.transitioning && context.wordTransition == null;
 
   const pickerItems: WordTransformationScenePickerItem[] =
     snapshot.variantPickerItems.map((item, index) => ({

@@ -126,7 +126,7 @@ function WordTransformationContent({ sounds }: WordTransformationContentProps) {
             !game.transitioning &&
             game.wordTransition == null
           }
-          variantPickerInteractive={game.insertAnimation == null}
+          variantPickerInteractive={!game.transitioning && game.wordTransition == null}
           variantPickerItems={game.variantPickerItems}
           wrongItemId={game.wrongItemId}
           pickerHiddenItemIds={game.pickerHiddenItemIds}

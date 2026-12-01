@@ -99,6 +99,7 @@ export function createWordTransformationCore(
   let applying = false;
   let cachedSequentialLetterChoices: LetterChoice[] | null = null;
   let cachedSequentialChoicesKey: string | null = null;
+  let pendingSequentialQueue: Array<{ item: VariantPickerPressItem; source: VariantSourceLayout }> = [];
 
   const currentWordRef = { current: currentWord };
   const wrongTimers: Record<number, ReturnType<typeof setTimeout>> = {};
@@ -113,6 +114,28 @@ export function createWordTransformationCore(
 
   const notify = () => {
     config.onStateChange?.();
+  };
+
+  const isUnlandedSequentialFlightInProgress = (): boolean => {
+    return (
+      insertAnimation != null &&
+      insertAnimation.sequential === true &&
+      insertAnimation.phase === 'fly'
+    );
+  };
+
+  const getQueuedSequentialIds = (): Set<string> => {
+    return new Set(pendingSequentialQueue.map(entry => entry.item.id));
+  };
+
+  const isSequentialIdUnavailable = (id: string): boolean => {
+    if (hiddenLetterChoiceIds.has(id)) {
+      return true;
+    }
+    if (insertAnimation?.selectedChoiceId === id) {
+      return true;
+    }
+    return pendingSequentialQueue.some(entry => entry.item.id === id);
   };
 
   const scheduleInsertTimer = (fn: () => void, delayMs: number) => {
@@ -141,6 +164,7 @@ export function createWordTransformationCore(
     blocked = false;
     cachedSequentialLetterChoices = null;
     cachedSequentialChoicesKey = null;
+    pendingSequentialQueue = [];
     clearInsertTimers();
     currentWord = nextSequence.baseWord;
     currentWordRef.current = currentWord;
@@ -235,6 +259,7 @@ export function createWordTransformationCore(
     applying = false;
     clearInsertTimers();
     insertAnimation = null;
+    pendingSequentialQueue = [];
 
     const nextOpIndex = opIndex + 1;
     if (nextOpIndex >= sequence.operations.length) {
@@ -434,7 +459,40 @@ export function createWordTransformationCore(
     scheduleInsertTimer(() => {
       insertAnimation = null;
       notify();
+      tryStartQueuedSequential();
     }, INSERT_RESERVE_MS + INSERT_FLY_MS + INSERT_LAND_HANDOFF_MS);
+  };
+
+  const tryStartQueuedSequential = (): boolean => {
+    if (applying || blocked || insertAnimation != null) {
+      return false;
+    }
+    if (pendingSequentialQueue.length === 0) {
+      return false;
+    }
+    const operation = getOperation();
+    if (operation == null || getMode() !== 'insert' || !isSequentialInsert()) {
+      pendingSequentialQueue = [];
+      return false;
+    }
+    const next = pendingSequentialQueue[0];
+    if (next == null) {
+      return false;
+    }
+    if (hiddenLetterChoiceIds.has(next.item.id)) {
+      pendingSequentialQueue.shift();
+      return tryStartQueuedSequential();
+    }
+    const expectedChar = operation.text[sequentialInsertProgress];
+    if (next.item.label !== expectedChar) {
+      pendingSequentialQueue.shift();
+      config.playWrong?.();
+      flashWrongChoice(next.item.id);
+      return tryStartQueuedSequential();
+    }
+    pendingSequentialQueue.shift();
+    startSequentialLetterInsertAnimation(next.item, next.source);
+    return true;
   };
 
   const buildLetters = (): LetterOrbModel[] =>
@@ -510,6 +568,9 @@ export function createWordTransformationCore(
     if (insertAnimation?.selectedChoiceId != null) {
       hidden.add(insertAnimation.selectedChoiceId);
     }
+    for (const entry of pendingSequentialQueue) {
+      hidden.add(entry.item.id);
+    }
 
     return {
       sequence,
@@ -574,18 +635,42 @@ export function createWordTransformationCore(
     handleVariantPress(item: VariantPickerPressItem, source: VariantSourceLayout) {
       const operation = getOperation();
       const mode = getMode();
-      if (
-        applying ||
-        blocked ||
-        insertAnimation != null ||
-        operation == null ||
-        mode !== 'insert'
-      ) {
+      if (blocked || operation == null || mode !== 'insert') {
         return;
       }
 
-      if (operation.text.length > 1) {
+      if (isSequentialInsert()) {
+        if (isSequentialIdUnavailable(item.id)) {
+          return;
+        }
+        if (applying || insertAnimation != null) {
+          const futureIndex =
+            sequentialInsertProgress +
+            (isUnlandedSequentialFlightInProgress() ? 1 : 0) +
+            pendingSequentialQueue.length;
+          if (futureIndex >= operation.text.length) {
+            return;
+          }
+          const expectedChar = operation.text[futureIndex];
+          if (item.label !== expectedChar) {
+            config.playWrong?.();
+            flashWrongChoice(item.id);
+            return;
+          }
+          pendingSequentialQueue.push({ item, source });
+          notify();
+          return;
+        }
+
         startSequentialLetterInsertAnimation(item, source);
+        return;
+      }
+
+      if (applying || insertAnimation != null) {
+        if (item.label !== operation.text) {
+          config.playWrong?.();
+          flashWrongChoice(item.id);
+        }
         return;
       }
 
@@ -607,6 +692,7 @@ export function createWordTransformationCore(
         clearTimeout(opCompleteTimer);
       }
       clearInsertTimers();
+      pendingSequentialQueue = [];
     },
   };
 }

@@ -15,7 +15,8 @@ import {
   STONE_X_DISTRIBUTION,
 } from './params';
 import type { useDropParticles } from './useDropParticles';
-import { GoldfishRoamerLayer } from '../roamer/GoldfishRoamerLayer';
+import { GoldfishRoamerLayer, type GoldfishRoamerController } from '../roamer/GoldfishRoamerLayer';
+import type { RefObject } from 'react';
 
 const LOADING_DIM_OVERLAY = 'rgba(20, 30, 15, 0.28)';
 
@@ -28,6 +29,8 @@ type SwampThemeSceneryBackgroundProps = {
   algaeBubbleImage?: SkImage;
   goldfishWords?: string[];
   goldfishInteractive?: boolean;
+  goldfishControllerRef?: RefObject<GoldfishRoamerController | null>;
+  goldfishBubbleCaptureEnabled?: boolean;
   width: number;
   height: number;
   clock: SharedValue<number>;
@@ -46,6 +49,8 @@ function SwampDecorScatter({
   algaeBubbleImage,
   goldfishWords,
   goldfishInteractive,
+  goldfishControllerRef,
+  goldfishBubbleCaptureEnabled,
   width,
   height,
   clock,
@@ -67,6 +72,8 @@ function SwampDecorScatter({
   algaeBubbleImage?: SkImage;
   goldfishWords?: string[];
   goldfishInteractive?: boolean;
+  goldfishControllerRef?: RefObject<GoldfishRoamerController | null>;
+  goldfishBubbleCaptureEnabled?: boolean;
   width: number;
   height: number;
   clock: SharedValue<number>;
@@ -125,6 +132,8 @@ function SwampDecorScatter({
             bubbleImage={algaeBubbleImage}
             words={goldfishWords}
             interactive={goldfishInteractive}
+            bubbleCaptureEnabled={goldfishBubbleCaptureEnabled ?? true}
+            controllerRef={goldfishControllerRef}
           />
         )}
       {showAlgae && (
@@ -156,6 +165,8 @@ export function SwampThemeSceneryBackground({
   algaeBubbleImage,
   goldfishWords,
   goldfishInteractive,
+  goldfishControllerRef,
+  goldfishBubbleCaptureEnabled,
   width,
   height,
   clock,
@@ -192,6 +203,8 @@ export function SwampThemeSceneryBackground({
             algaeBubbleImage={algaeBubbleImage}
             goldfishWords={goldfishWords}
             goldfishInteractive={goldfishInteractive}
+            goldfishControllerRef={goldfishControllerRef}
+            goldfishBubbleCaptureEnabled={goldfishBubbleCaptureEnabled}
             width={width}
             height={height}
             clock={clock}
