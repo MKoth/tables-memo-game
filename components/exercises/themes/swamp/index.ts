@@ -4,3 +4,5 @@ export { SwampThemeTableWordTransformationExercise } from './SwampThemeTableWord
 export { SwampThemeTableSentenceTransformationExercise } from './SwampThemeTableSentenceTransformationExercise';
 export { SwampThemeTableVariantSelectionExercise } from './SwampThemeTableVariantSelectionExercise';
 export { SwampThemeTableTranslationChoiceExercise } from './SwampThemeTableTranslationChoiceExercise';
+export { SwampThemeTableTranslationSpellingExercise } from './SwampThemeTableTranslationSpellingExercise';
+export { SwampThemeTableTranslationMatchExercise } from './SwampThemeTableTranslationMatchExercise';

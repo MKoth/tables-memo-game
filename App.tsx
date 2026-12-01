@@ -29,6 +29,8 @@ import { SwampWordTransformationExercise } from './components/exercises/SwampWor
 import { SwampSentenceTransformationExercise } from './components/exercises/SwampSentenceTransformationExercise';
 import { SwampVariantSelectionExercise } from './components/exercises/SwampVariantSelectionExercise';
 import { SwampTranslationChoiceExercise } from './components/exercises/SwampTranslationChoiceExercise';
+import { SwampTranslationSpellingExercise } from './components/exercises/SwampTranslationSpellingExercise';
+import { SwampTranslationMatchExercise } from './components/exercises/SwampTranslationMatchExercise';
 
 type ThemeKey = 'undersea' | 'flowerGarden' | 'swamp';
 
@@ -51,7 +53,9 @@ type ExerciseKey =
   | 'swampWordTransformation'
   | 'swampSentenceTransformation'
   | 'swampVariantSelection'
-  | 'swampTranslationChoice';
+  | 'swampTranslationChoice'
+  | 'swampTranslationSpelling'
+  | 'swampTranslationMatch';
 
 const THEMES: { key: ThemeKey; label: string }[] = [
   { key: 'undersea', label: 'Undersea' },
@@ -79,6 +83,8 @@ const EXERCISES: { key: ExerciseKey; theme: ThemeKey; label: string }[] = [
   { key: 'swampSentenceTransformation', theme: 'swamp', label: 'Sentence Transformation' },
   { key: 'swampVariantSelection', theme: 'swamp', label: 'Variant Selection' },
   { key: 'swampTranslationChoice', theme: 'swamp', label: 'Translation Choice' },
+  { key: 'swampTranslationSpelling', theme: 'swamp', label: 'Translation Spelling' },
+  { key: 'swampTranslationMatch', theme: 'swamp', label: 'Translation Match' },
 ];
 
 const EXERCISE_COMPONENTS: Record<ExerciseKey, React.ComponentType> = {
@@ -101,6 +107,8 @@ const EXERCISE_COMPONENTS: Record<ExerciseKey, React.ComponentType> = {
   swampSentenceTransformation: SwampSentenceTransformationExercise,
   swampVariantSelection: SwampVariantSelectionExercise,
   swampTranslationChoice: SwampTranslationChoiceExercise,
+  swampTranslationSpelling: SwampTranslationSpellingExercise,
+  swampTranslationMatch: SwampTranslationMatchExercise,
 };
 
 function ExerciseScreen({
