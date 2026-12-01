@@ -36,6 +36,7 @@ type SwampTransformationActorsCanvasProps = {
   onVariantSelect: (item: VariantPickerItem, source: VariantSourceLayout) => void;
   playPop?: () => void;
   playInflate?: () => void;
+  onNeutralTap?: (x: number, y: number) => void;
 };
 
 function buildSceneTargetsWorklet(scene: WordTransformationSceneState): SceneHitTarget[] {
@@ -84,6 +85,7 @@ export function SwampTransformationActorsCanvas({
   onVariantSelect,
   playPop,
   playInflate,
+  onNeutralTap,
 }: SwampTransformationActorsCanvasProps) {
   const { roamerRect } = useExerciseLayout();
   const { images } = useSwampThemeAssetsContext();
@@ -169,6 +171,9 @@ export function SwampTransformationActorsCanvas({
         buildSceneTargetsWorklet(scene),
       );
       if (hit == null) {
+        if (onNeutralTap != null) {
+          scheduleOnRN(onNeutralTap, e.x + roamerRect.x, e.y + roamerRect.y);
+        }
         return;
       }
       if (hit.kind === 'letter') {

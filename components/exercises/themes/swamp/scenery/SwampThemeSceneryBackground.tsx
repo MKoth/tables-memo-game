@@ -31,6 +31,7 @@ type SwampThemeSceneryBackgroundProps = {
   goldfishInteractive?: boolean;
   goldfishControllerRef?: RefObject<GoldfishRoamerController | null>;
   goldfishBubbleCaptureEnabled?: boolean;
+  goldfishSwimRect?: import('../../../core/layout/computeExerciseLayout').ZoneRect;
   width: number;
   height: number;
   clock: SharedValue<number>;
@@ -39,6 +40,8 @@ type SwampThemeSceneryBackgroundProps = {
   algaeLayerGeneration?: number;
   /** Landscape: distribute decor left-to-right instead of top-to-bottom. */
   isLandscape?: boolean;
+  /** When true, spread stones/algae evenly over the full screen. */
+  evenDistribution?: boolean;
 };
 
 function SwampDecorScatter({
@@ -51,6 +54,7 @@ function SwampDecorScatter({
   goldfishInteractive,
   goldfishControllerRef,
   goldfishBubbleCaptureEnabled,
+  goldfishSwimRect,
   width,
   height,
   clock,
@@ -64,6 +68,7 @@ function SwampDecorScatter({
   showAlgae,
   algaeLayerGeneration,
   isLandscape,
+  evenDistribution,
 }: {
   stoneImages: SwampThemeImages['stones'];
   algaeImages: SwampThemeImages['algae'];
@@ -74,6 +79,7 @@ function SwampDecorScatter({
   goldfishInteractive?: boolean;
   goldfishControllerRef?: RefObject<GoldfishRoamerController | null>;
   goldfishBubbleCaptureEnabled?: boolean;
+  goldfishSwimRect?: import('../../../core/layout/computeExerciseLayout').ZoneRect;
   width: number;
   height: number;
   clock: SharedValue<number>;
@@ -88,22 +94,24 @@ function SwampDecorScatter({
   algaeLayerGeneration?: number;
   /** Landscape: distribute decor left-to-right instead of top-to-bottom. */
   isLandscape?: boolean;
+  /** When true, spread stones/algae evenly over the full screen. */
+  evenDistribution?: boolean;
 }) {
   const stoneVariants = Object.keys(stoneImages).length;
   const algaeVariants = Object.keys(algaeImages).length;
 
   const stoneConfigs = useScatterConfigs({
     ...STONE_SCATTER_PARAMS,
-    yBands: isLandscape ? undefined : STONE_DISTRIBUTION,
-    xBands: isLandscape ? STONE_X_DISTRIBUTION : undefined,
+    yBands: evenDistribution ? undefined : isLandscape ? undefined : STONE_DISTRIBUTION,
+    xBands: evenDistribution ? undefined : isLandscape ? STONE_X_DISTRIBUTION : undefined,
     variantCount: stoneVariants,
     seed: 'swamp-stones-v1',
   });
 
   const algaeConfigs = useScatterConfigs({
     ...ALGAE_SCATTER_PARAMS,
-    yBands: isLandscape ? undefined : ALGAE_DISTRIBUTION,
-    xBands: isLandscape ? ALGAE_X_DISTRIBUTION : undefined,
+    yBands: evenDistribution ? undefined : isLandscape ? undefined : ALGAE_DISTRIBUTION,
+    xBands: evenDistribution ? undefined : isLandscape ? ALGAE_X_DISTRIBUTION : undefined,
     variantCount: algaeVariants,
     seed: 'swamp-algae-v1',
   });
@@ -134,6 +142,7 @@ function SwampDecorScatter({
             interactive={goldfishInteractive}
             bubbleCaptureEnabled={goldfishBubbleCaptureEnabled ?? true}
             controllerRef={goldfishControllerRef}
+            swimRectOverride={goldfishSwimRect}
           />
         )}
       {showAlgae && (
@@ -167,6 +176,7 @@ export function SwampThemeSceneryBackground({
   goldfishInteractive,
   goldfishControllerRef,
   goldfishBubbleCaptureEnabled,
+  goldfishSwimRect,
   width,
   height,
   clock,
@@ -174,6 +184,7 @@ export function SwampThemeSceneryBackground({
   dimOverlay = false,
   algaeLayerGeneration,
   isLandscape = false,
+  evenDistribution = false,
 }: SwampThemeSceneryBackgroundProps) {
   const showStones = stoneImages != null;
   const showAlgae = algaeImages != null;
@@ -205,6 +216,7 @@ export function SwampThemeSceneryBackground({
             goldfishInteractive={goldfishInteractive}
             goldfishControllerRef={goldfishControllerRef}
             goldfishBubbleCaptureEnabled={goldfishBubbleCaptureEnabled}
+            goldfishSwimRect={goldfishSwimRect}
             width={width}
             height={height}
             clock={clock}
@@ -218,6 +230,7 @@ export function SwampThemeSceneryBackground({
             showAlgae={showAlgae}
             algaeLayerGeneration={algaeLayerGeneration}
             isLandscape={isLandscape}
+            evenDistribution={evenDistribution}
           />
         )}
       {dimOverlay && (

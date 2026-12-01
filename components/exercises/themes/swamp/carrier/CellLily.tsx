@@ -111,6 +111,7 @@ export type CellLilyProps = CellRoseBudProps & {
   dropImages: SwampThemeImages['drops'];
   dropParticles: SwampDropParticles;
   layer?: 'leaf' | 'flower';
+  spin?: import('react-native-reanimated').SharedValue<number[]>;
 };
 
 function hashIndex(index: number, salt: number) {
@@ -426,6 +427,8 @@ function CellLilyLeaf({
   dropParticles,
   interactionActive,
   tintFlashUntil,
+  openness: opennessProp,
+  spin: spinProp,
 }: CellLilyProps) {
   const index = config.index;
   const leaves = [
@@ -465,8 +468,13 @@ function CellLilyLeaf({
     const min = layoutScaleMin.value[index] ?? 0;
     const max = layoutScaleMax.value[index] ?? min;
     const range = max - min;
-    const openness =
+    const derived =
       range > 1e-6 ? Math.max(0, Math.min(1, (scale - min) / range)) : 0;
+    const openness =
+      opennessProp != null
+        ? Math.max(0, Math.min(1, opennessProp.value[index] ?? 1))
+        : derived;
+    const spin = spinProp?.value[index] ?? 0;
     return [
       {
         translateX:
@@ -478,7 +486,7 @@ function CellLilyLeaf({
           (layoutY.value[index] ?? 0) +
           lilyOscillation.value.offsetY * LEAF_SWAY_AMPLITUDE_SCALE,
       },
-      { rotate: leafBaseRotation + openness * leafZoomRotation },
+      { rotate: leafBaseRotation + openness * leafZoomRotation + spin },
     ];
   });
   const outerRingShadowTransform = useDerivedValue(() => {
@@ -486,12 +494,17 @@ function CellLilyLeaf({
     const min = layoutScaleMin.value[index] ?? 0;
     const max = layoutScaleMax.value[index] ?? min;
     const range = max - min;
-    const openness =
+    const derived =
       range > 1e-6 ? Math.max(0, Math.min(1, (scale - min) / range)) : 0;
+    const openness =
+      opennessProp != null
+        ? Math.max(0, Math.min(1, opennessProp.value[index] ?? 1))
+        : derived;
+    const spin = spinProp?.value[index] ?? 0;
     const flowerScale =
       CLOSED_FLOWER_SCALE +
       openness * (OPEN_FLOWER_SCALE - CLOSED_FLOWER_SCALE);
-    const ringRotation = openness * shadowRingRotationRate;
+    const ringRotation = openness * shadowRingRotationRate + spin;
 
     return [
       {
@@ -564,6 +577,8 @@ function CellLilyFlower({
   dropImages,
   dropParticles,
   interactionActive,
+  openness: opennessProp,
+  spin: spinProp,
 }: CellLilyProps) {
   const index = config.index;
   const ringRotationRates = [
@@ -597,8 +612,13 @@ function CellLilyFlower({
     const min = layoutScaleMin.value[index] ?? 0;
     const max = layoutScaleMax.value[index] ?? min;
     const range = max - min;
-    const openness =
+    const derived =
       range > 1e-6 ? Math.max(0, Math.min(1, (scale - min) / range)) : 0;
+    const openness =
+      opennessProp != null
+        ? Math.max(0, Math.min(1, opennessProp.value[index] ?? 1))
+        : derived;
+    const spin = spinProp?.value[index] ?? 0;
     const preset = tintFlashPreset.value[index] ?? -1;
     const clickFlash = computeRoseFlashUniforms(
       clock.value,
@@ -625,14 +645,14 @@ function CellLilyFlower({
       petalThickness:
         CLOSED_PETAL_THICKNESS +
         openness * (OPEN_PETAL_THICKNESS - CLOSED_PETAL_THICKNESS),
-      ringRotation1: openness * ringRotationRates[0],
-      ringRotation2: openness * ringRotationRates[1],
-      ringRotation3: openness * ringRotationRates[2],
+      ringRotation1: openness * ringRotationRates[0] + spin,
+      ringRotation2: openness * ringRotationRates[1] + spin,
+      ringRotation3: openness * ringRotationRates[2] + spin,
       centerScale:
         CLOSED_CENTER_SCALE +
         openness * (OPEN_CENTER_SCALE - CLOSED_CENTER_SCALE),
       centerBulge: (1 - openness) * CENTER_BULGE_MAX,
-      centerRotation: openness * centerRotationRate,
+      centerRotation: openness * centerRotationRate + spin,
       flowerTint: hue,
       flashActive: flash.flashActive,
       flashColor: flash.flashColor,

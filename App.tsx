@@ -26,6 +26,7 @@ import { FlowerGardenTranslationSpellingExercise } from './components/exercises/
 import { FlowerGardenTranslationMatchExercise } from './components/exercises/FlowerGardenTranslationMatchExercise';
 import { SwampTableExercise } from './components/exercises/SwampTableExercise';
 import { SwampWordTransformationExercise } from './components/exercises/SwampWordTransformationExercise';
+import { SwampSentenceTransformationExercise } from './components/exercises/SwampSentenceTransformationExercise';
 
 type ThemeKey = 'undersea' | 'flowerGarden' | 'swamp';
 
@@ -45,7 +46,8 @@ type ExerciseKey =
   | 'flowerGardenTranslationSpelling'
   | 'flowerGardenTranslationMatch'
   | 'swampTable'
-  | 'swampWordTransformation';
+  | 'swampWordTransformation'
+  | 'swampSentenceTransformation';
 
 const THEMES: { key: ThemeKey; label: string }[] = [
   { key: 'undersea', label: 'Undersea' },
@@ -70,6 +72,7 @@ const EXERCISES: { key: ExerciseKey; theme: ThemeKey; label: string }[] = [
   { key: 'flowerGardenTranslationMatch', theme: 'flowerGarden', label: 'Translation Match' },
   { key: 'swampTable', theme: 'swamp', label: 'Table (Conjugation)' },
   { key: 'swampWordTransformation', theme: 'swamp', label: 'Word Transformation' },
+  { key: 'swampSentenceTransformation', theme: 'swamp', label: 'Sentence Transformation' },
 ];
 
 const EXERCISE_COMPONENTS: Record<ExerciseKey, React.ComponentType> = {
@@ -89,6 +92,7 @@ const EXERCISE_COMPONENTS: Record<ExerciseKey, React.ComponentType> = {
   flowerGardenTranslationMatch: FlowerGardenTranslationMatchExercise,
   swampTable: SwampTableExercise,
   swampWordTransformation: SwampWordTransformationExercise,
+  swampSentenceTransformation: SwampSentenceTransformationExercise,
 };
 
 function ExerciseScreen({

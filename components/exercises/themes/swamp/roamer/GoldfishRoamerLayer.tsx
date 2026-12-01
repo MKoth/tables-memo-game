@@ -25,6 +25,7 @@ export function GoldfishRoamerLayer({
   bubbleCaptureEnabled = true,
   bubbleTarget,
   controllerRef,
+  swimRectOverride,
 }: {
   image: SkImage;
   blankMask: SkImage;
@@ -38,6 +39,7 @@ export function GoldfishRoamerLayer({
     diameter?: number;
   };
   controllerRef?: RefObject<GoldfishRoamerController | null>;
+  swimRectOverride?: import('../../../core/layout/computeExerciseLayout').ZoneRect;
 }) {
   const { width, height } = useWindowDimensions();
   const { layoutKey, orientation, roamerRect } = useExerciseLayout();
@@ -47,7 +49,7 @@ export function GoldfishRoamerLayer({
     words,
     width,
     height,
-    roamerRect,
+    roamerRect: swimRectOverride ?? roamerRect,
     orientation,
     layoutKey,
     images,

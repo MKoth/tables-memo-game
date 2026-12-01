@@ -14,6 +14,8 @@ function SwampThemeSceneryLayerComponent({
   goldfishInteractive,
   goldfishControllerRef,
   goldfishBubbleCaptureEnabled,
+  goldfishSwimRect,
+  evenDistribution,
 }: {
   algaeLayerGeneration?: number;
   particles: SwampDropParticles;
@@ -21,6 +23,8 @@ function SwampThemeSceneryLayerComponent({
   goldfishInteractive?: boolean;
   goldfishControllerRef?: RefObject<GoldfishRoamerController | null>;
   goldfishBubbleCaptureEnabled?: boolean;
+  goldfishSwimRect?: import('../../../core/layout/computeExerciseLayout').ZoneRect;
+  evenDistribution?: boolean;
 }) {
   const { width, height } = useWindowDimensions();
   const { images } = useSwampThemeAssetsContext();
@@ -45,12 +49,14 @@ function SwampThemeSceneryLayerComponent({
           goldfishInteractive={goldfishInteractive}
           goldfishControllerRef={goldfishControllerRef}
           goldfishBubbleCaptureEnabled={goldfishBubbleCaptureEnabled}
+          goldfishSwimRect={goldfishSwimRect}
           width={width}
           height={height}
           clock={clock}
           particles={particles}
           algaeLayerGeneration={algaeLayerGeneration}
           isLandscape={orientation !== 'portrait'}
+          evenDistribution={evenDistribution}
         />
       </View>
       <View style={styles.dropOverlay} pointerEvents="none">
