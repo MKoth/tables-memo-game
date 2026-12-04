@@ -1,0 +1,148 @@
+# Implement Modular, Resizable Fabric Pockets in PixiJS
+
+Implement a reusable system for creating horizontally resizable fabric pockets using four existing image assets located in the same folder as this prompt.
+
+## Source assets
+
+There are four images representing two color variations of the same pocket design:
+
+**Yellowish / warm beige variation**
+- Back panel: `[YELLOW_BACK_IMAGE_FILENAME]`
+- Front panel: `[YELLOW_FRONT_IMAGE_FILENAME]`
+
+**Greenish variation**
+- Back panel: `[GREEN_BACK_IMAGE_FILENAME]`
+- Front panel: `[GREEN_FRONT_IMAGE_FILENAME]`
+
+Use the actual images from the project folder. Do not generate replacement artwork or modify the original image files.
+
+## Goal
+
+Create a modular pocket assembled from independently rendered sections. The pocket must be horizontally resizable without stretching its fabric texture.
+
+Each variation consists of two separate layers:
+
+1. Back panel — the rear fabric part.
+2. Front panel — the front fabric part, which overlaps the lower portion of the back panel and creates the pocket opening.
+
+The two layers must remain separate PixiJS objects so that other objects, such as stickers, can later be placed between them.
+
+## 1. Divide each image into three horizontal sections
+
+Inspect the source images and identify the appropriate boundaries for:
+
+- Left edge section
+- Repeatable center section
+- Right edge section
+
+Use rectangular texture regions / UV coordinates to select these areas from the original image.
+
+Do not split the images into separate files. Load each source image only once and reuse its underlying texture.
+
+The left and right sections contain the outer corners and other non-repeatable details. The center section must be suitable for horizontal repetition.
+
+Apply this three-section structure independently to both the back and front panel images.
+
+## 2. Horizontal composition
+
+Construct each panel using:
+
+- One left edge section.
+- One or more instances of the center section.
+- One right edge section.
+
+The center section must be repeated as complete units, not stretched.
+
+For example:
+
+- Minimum width: L + C + R
+- Wider pocket: L + C + C + R
+- Even wider pocket: L + C + C + C + R
+- And so on.
+
+The number of center repetitions should be configurable at runtime.
+
+The left and right edge sections must stay at their original dimensions. The center section should also preserve its original dimensions.
+
+The system should calculate the total width from the number of center repetitions and the dimensions of the sections.
+
+## 3. Seamless joining
+
+Pay particular attention to the boundaries between the center section and the left/right sections.
+
+The sections must align without visible gaps, overlaps, abrupt changes in fabric texture, or obvious seams.
+
+Inspect the source images to determine the correct crop boundaries. Do not assume that the three sections have equal widths.
+
+If the image artwork requires small adjustments to the crop boundaries or positioning, make those adjustments in the implementation rather than modifying the original image files.
+
+Keep the section dimensions and crop configuration in one clearly defined configuration object so they can be adjusted easily.
+
+## 4. Layer composition
+
+The final pocket must be assembled in this order:
+
+1. Back panel.
+2. Future content layer — leave an insertion point for stickers or other objects.
+3. Front panel.
+
+The front panel must overlap the lower part of the back panel, preserving the original pocket appearance.
+
+Keep both panels independently resizable and configurable.
+
+## 5. Color variations
+
+Support both supplied color variations:
+
+- Warm yellowish / beige.
+- Muted greenish.
+
+Both variations must use the same composition logic and API. Only the source textures and, if necessary, their crop configurations should differ.
+
+Switching the color variation should not require duplicating the implementation.
+
+## 6. PixiJS implementation
+
+Use the existing PixiJS architecture and conventions in the project.
+
+Prefer reusing shared texture resources and creating texture views / frames for the individual sections.
+
+Avoid loading the same image multiple times.
+
+Use appropriate PixiJS primitives, such as `Sprite`, `Texture` frames, or `TilingSprite`, where they make sense. Do not force a particular implementation if another approach fits the existing project better.
+
+The system should expose a simple configuration interface, conceptually similar to:
+
+- pocket color variation
+- number of center repetitions
+- optional overall position
+- optional scale
+- access to the back panel, content layer, and front panel
+
+The pocket should be easy to create, resize, reposition, and remove as one logical component.
+
+## 7. Important constraints
+
+- Do not stretch the fabric artwork horizontally.
+- Do not distort the original aspect ratios of the sections.
+- Do not flatten the two panels into one image.
+- Do not generate or add stickers.
+- Do not add text, labels, decorations, or additional compartments.
+- Do not create unnecessary duplicate image assets.
+- Do not introduce a separate rendering framework.
+- Keep the implementation modular and consistent with the existing project.
+
+## 8. Validation / preview
+
+Create a simple test or preview showing both color variations at several widths:
+
+- One center repetition.
+- Two center repetitions.
+- Three center repetitions.
+- Four center repetitions.
+
+This is important: inspect the resulting compositions visually and verify that the repeated center sections join cleanly with each other and with both edge sections.
+
+If the source artwork does not tile perfectly, make the crop configuration adjustable and document which boundaries need tuning.
+
+The final result should be a reusable PixiJS pocket component, not just a one-off visual composition.

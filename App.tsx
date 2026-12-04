@@ -1,281 +1,127 @@
-import { useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  useColorScheme,
-  View,
-} from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { TableExercise } from './components/exercises/TableExercise';
-import { TableSentenceTransformationExercise } from './components/exercises/TableSentenceTransformationExercise';
-import { TableVariantSelectionExercise } from './components/exercises/TableVariantSelectionExercise';
-import { TableWordTransformationExercise } from './components/exercises/TableWordTransformationExercise';
-import { TableWordLearningTranslationChoiceExercise } from './components/exercises/TableWordLearningTranslationChoiceExercise';
-import { TableWordLearningTranslationSpellingExercise } from './components/exercises/TableWordLearningTranslationSpellingExercise';
-import { TableWordLearningTranslationMatchExercise } from './components/exercises/TableWordLearningTranslationMatchExercise';
-import { FlowerGardenTableExercise } from './components/exercises/FlowerGardenTableExercise';
-import { FlowerGardenWordTransformationExercise } from './components/exercises/FlowerGardenWordTransformationExercise';
-import { FlowerGardenSentenceTransformationExercise } from './components/exercises/FlowerGardenSentenceTransformationExercise';
-import { FlowerGardenVariantSelectionExercise } from './components/exercises/FlowerGardenVariantSelectionExercise';
-import { FlowerGardenTranslationChoiceExercise } from './components/exercises/FlowerGardenTranslationChoiceExercise';
-import { FlowerGardenTranslationSpellingExercise } from './components/exercises/FlowerGardenTranslationSpellingExercise';
-import { FlowerGardenTranslationMatchExercise } from './components/exercises/FlowerGardenTranslationMatchExercise';
-import { SwampTableExercise } from './components/exercises/SwampTableExercise';
-import { SwampWordTransformationExercise } from './components/exercises/SwampWordTransformationExercise';
-import { SwampSentenceTransformationExercise } from './components/exercises/SwampSentenceTransformationExercise';
-import { SwampVariantSelectionExercise } from './components/exercises/SwampVariantSelectionExercise';
-import { SwampTranslationChoiceExercise } from './components/exercises/SwampTranslationChoiceExercise';
-import { SwampTranslationSpellingExercise } from './components/exercises/SwampTranslationSpellingExercise';
-import { SwampTranslationMatchExercise } from './components/exercises/SwampTranslationMatchExercise';
+import { WordEntry } from './data/wordsData';
+import { ExerciseKey, exerciseComponents, defaultExerciseKeys } from './components/app/exercises/registry';
+import { ExerciseMenuScreen, FrequencyScopeScreen, LessonMenuScreen, LessonsScreen, SectionDetailsScreen } from './components/app/screens/LessonsScreen';
+import { SessionEndScreen, SessionEndVariant } from './components/app/screens/SessionEndScreen';
+import { ExercisePickerScreen } from './components/app/screens/ExercisePickerScreen';
+import { SessionEndPickerScreen } from './components/app/screens/SessionEndPickerScreen';
+import { WordDetailsScreen, WordFrequencyScreen, WordGroup, WordListScreen, WordsScreen } from './components/app/screens/WordsScreen';
+import { ExerciseId, Lesson, LessonState, exercises, lessons } from './components/app/model';
+import { chalk } from './components/app/ui/theme';
+import { BlackboardBackground } from './components/app/ui/BlackboardBackground';
 
-type ThemeKey = 'undersea' | 'flowerGarden' | 'swamp';
+type Tab = 'Lessons' | 'Words' | 'Themes' | 'Settings';
+type FrequencyMode = 'more' | 'less';
+type ExerciseTarget = { lesson: Lesson; exerciseTitle: string };
 
-type ExerciseKey =
-  | 'table'
-  | 'wordTransformation'
-  | 'sentenceTransformation'
-  | 'variantSelection'
-  | 'translationChoice'
-  | 'translationSpelling'
-  | 'translationMatch'
-  | 'flowerGardenTable'
-  | 'flowerGardenWordTransformation'
-  | 'flowerGardenSentenceTransformation'
-  | 'flowerGardenVariantSelection'
-  | 'flowerGardenTranslationChoice'
-  | 'flowerGardenTranslationSpelling'
-  | 'flowerGardenTranslationMatch'
-  | 'swampTable'
-  | 'swampWordTransformation'
-  | 'swampSentenceTransformation'
-  | 'swampVariantSelection'
-  | 'swampTranslationChoice'
-  | 'swampTranslationSpelling'
-  | 'swampTranslationMatch';
-
-const THEMES: { key: ThemeKey; label: string }[] = [
-  { key: 'undersea', label: 'Undersea' },
-  { key: 'flowerGarden', label: 'Flower Garden' },
-  { key: 'swamp', label: 'Swamp' },
-];
-
-const EXERCISES: { key: ExerciseKey; theme: ThemeKey; label: string }[] = [
-  { key: 'table', theme: 'undersea', label: 'Table (Conjugation)' },
-  { key: 'wordTransformation', theme: 'undersea', label: 'Word Transformation' },
-  { key: 'sentenceTransformation', theme: 'undersea', label: 'Sentence Transformation' },
-  { key: 'variantSelection', theme: 'undersea', label: 'Variant Selection' },
-  { key: 'translationChoice', theme: 'undersea', label: 'Translation Choice' },
-  { key: 'translationSpelling', theme: 'undersea', label: 'Translation Spelling' },
-  { key: 'translationMatch', theme: 'undersea', label: 'Translation Match' },
-  { key: 'flowerGardenTable', theme: 'flowerGarden', label: 'Table (Conjugation)' },
-  { key: 'flowerGardenWordTransformation', theme: 'flowerGarden', label: 'Word Transformation' },
-  { key: 'flowerGardenSentenceTransformation', theme: 'flowerGarden', label: 'Sentence Transformation' },
-  { key: 'flowerGardenVariantSelection', theme: 'flowerGarden', label: 'Variant Selection' },
-  { key: 'flowerGardenTranslationChoice', theme: 'flowerGarden', label: 'Translation Choice' },
-  { key: 'flowerGardenTranslationSpelling', theme: 'flowerGarden', label: 'Translation Spelling' },
-  { key: 'flowerGardenTranslationMatch', theme: 'flowerGarden', label: 'Translation Match' },
-  { key: 'swampTable', theme: 'swamp', label: 'Table (Conjugation)' },
-  { key: 'swampWordTransformation', theme: 'swamp', label: 'Word Transformation' },
-  { key: 'swampSentenceTransformation', theme: 'swamp', label: 'Sentence Transformation' },
-  { key: 'swampVariantSelection', theme: 'swamp', label: 'Variant Selection' },
-  { key: 'swampTranslationChoice', theme: 'swamp', label: 'Translation Choice' },
-  { key: 'swampTranslationSpelling', theme: 'swamp', label: 'Translation Spelling' },
-  { key: 'swampTranslationMatch', theme: 'swamp', label: 'Translation Match' },
-];
-
-const EXERCISE_COMPONENTS: Record<ExerciseKey, React.ComponentType> = {
-  table: TableExercise,
-  wordTransformation: TableWordTransformationExercise,
-  sentenceTransformation: TableSentenceTransformationExercise,
-  variantSelection: TableVariantSelectionExercise,
-  translationChoice: TableWordLearningTranslationChoiceExercise,
-  translationSpelling: TableWordLearningTranslationSpellingExercise,
-  translationMatch: TableWordLearningTranslationMatchExercise,
-  flowerGardenTable: FlowerGardenTableExercise,
-  flowerGardenWordTransformation: FlowerGardenWordTransformationExercise,
-  flowerGardenSentenceTransformation: FlowerGardenSentenceTransformationExercise,
-  flowerGardenVariantSelection: FlowerGardenVariantSelectionExercise,
-  flowerGardenTranslationChoice: FlowerGardenTranslationChoiceExercise,
-  flowerGardenTranslationSpelling: FlowerGardenTranslationSpellingExercise,
-  flowerGardenTranslationMatch: FlowerGardenTranslationMatchExercise,
-  swampTable: SwampTableExercise,
-  swampWordTransformation: SwampWordTransformationExercise,
-  swampSentenceTransformation: SwampSentenceTransformationExercise,
-  swampVariantSelection: SwampVariantSelectionExercise,
-  swampTranslationChoice: SwampTranslationChoiceExercise,
-  swampTranslationSpelling: SwampTranslationSpellingExercise,
-  swampTranslationMatch: SwampTranslationMatchExercise,
-};
-
-function ExerciseScreen({
-  exerciseKey,
-  onBack,
-}: {
-  exerciseKey: ExerciseKey;
-  onBack: () => void;
-}) {
-  const insets = useSafeAreaInsets();
-  const Exercise = EXERCISE_COMPONENTS[exerciseKey];
-
-  return (
-    <View style={styles.container}>
-      <Pressable
-        onPress={onBack}
-        style={[
-          styles.backButton,
-          { top: insets.top + 8, left: insets.left + 8 },
-        ]}>
-        <Text style={styles.backArrow}>←</Text>
-      </Pressable>
-      <Exercise />
-    </View>
-  );
-}
-
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
+export default function App() {
+  const [tab, setTab] = useState<Tab>('Lessons');
+  const [sectionState, setSectionState] = useState<LessonState | null>(null);
+  const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
+  const [exerciseTarget, setExerciseTarget] = useState<ExerciseTarget | null>(null);
+  const [frequencyScope, setFrequencyScope] = useState<{ lesson: Lesson; mode: FrequencyMode } | null>(null);
+  const [selectedWord, setSelectedWord] = useState<{ word: WordEntry; group: WordGroup } | null>(null);
+  const [wordListGroup, setWordListGroup] = useState<WordGroup | null>(null);
+  const [wordFrequency, setWordFrequency] = useState<{ word: WordEntry; mode: 'more' | 'less' | 'learned' } | null>(null);
   const [activeExercise, setActiveExercise] = useState<ExerciseKey | null>(null);
+  const [sessionEnd, setSessionEnd] = useState<SessionEndVariant | null>(null);
+  const [exercisePicker, setExercisePicker] = useState(false);
+  const [sessionEndPicker, setSessionEndPicker] = useState(false);
+  const [learnedLessonIds, setLearnedLessonIds] = useState<string[]>([]);
+  const [frequencyChoices, setFrequencyChoices] = useState<Record<string, number>>({});
 
-  return (
-    <GestureHandlerRootView style={styles.root}>
-      <SafeAreaProvider>
-        <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-        {activeExercise ? (
-          <ExerciseScreen
-            exerciseKey={activeExercise}
-            onBack={() => setActiveExercise(null)}
-          />
-        ) : (
-          <MenuScreen onSelect={setActiveExercise} />
-        )}
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
-  );
+  const clearLessonDetail = () => setSelectedLesson(null);
+  const startExercise = (key?: string) => {
+    const candidate = defaultExerciseKeys.includes(key as ExerciseKey) ? key as ExerciseKey : defaultExerciseKeys[Math.floor(Math.random() * defaultExerciseKeys.length)];
+    setActiveExercise(candidate);
+  };
+  const openLessonMenu = (lesson: Lesson) => setSelectedLesson(lesson);
+  const openExerciseMenu = (lesson: Lesson, exerciseTitle: string) => setExerciseTarget({ lesson, exerciseTitle });
+  const lessonMenuMore = (mode: FrequencyMode) => {
+    if (selectedLesson) setFrequencyScope({ lesson: selectedLesson, mode });
+    setSelectedLesson(null);
+  };
+  const onLearned = () => {
+    if (selectedLesson) setLearnedLessonIds(ids => ids.includes(selectedLesson.id) ? ids : [...ids, selectedLesson.id]);
+    setSelectedLesson(null);
+  };
+  const displayLessons = lessons.map(lesson => learnedLessonIds.includes(lesson.id) ? { ...lesson, state: 'learned' as const, percent: 100 } : lesson);
+  const endExercise = () => {
+    setActiveExercise(null);
+    const choices: SessionEndVariant[] = ['lesson', 'word', 'exercise'];
+    setSessionEnd(choices[Math.floor(Math.random() * choices.length)]);
+  };
+
+  if (activeExercise) return <RootProviders><ExerciseScreen exerciseKey={activeExercise} onBack={endExercise} /></RootProviders>;
+  if (sessionEnd) return <RootProviders><SessionEndScreen variant={sessionEnd} onContinue={() => { setSessionEnd(null); setTab('Lessons'); setSectionState(null); }} /></RootProviders>;
+  if (sessionEndPicker) return <RootProviders><FullScreen><SessionEndPickerScreen onBack={() => setSessionEndPicker(false)} onSelect={variant => { setSessionEndPicker(false); setSessionEnd(variant); }} /></FullScreen></RootProviders>;
+  if (exercisePicker) return <RootProviders><FullScreen><ExercisePickerScreen onBack={() => setExercisePicker(false)} onSelectExercise={setActiveExercise} onSessionPreviews={() => setSessionEndPicker(true)} /></FullScreen></RootProviders>;
+  if (frequencyScope) return <RootProviders><FullScreen><FrequencyScopeScreen lesson={frequencyScope.lesson} mode={frequencyScope.mode} onBack={() => setFrequencyScope(null)} onSave={() => {
+    setFrequencyChoices(current => ({ ...current, [frequencyScope.lesson.id]: frequencyScope.mode === 'more' ? 1 : 3 }));
+    setFrequencyScope(null);
+  }} /></FullScreen></RootProviders>;
+  if (wordFrequency) return <RootProviders><FullScreen><WordFrequencyScreen word={wordFrequency.word} mode={wordFrequency.mode} onBack={() => setWordFrequency(null)} onSave={() => { setWordFrequency(null); setSelectedWord(null); }} /></FullScreen></RootProviders>;
+
+  return <RootProviders><DashboardShell tab={tab} onTab={next => {
+    setTab(next); setSectionState(null); setSelectedLesson(null); setSelectedWord(null); setWordListGroup(null);
+  }}>
+    {tab === 'Lessons' ? selectedLesson ? <LessonMenuScreen lesson={selectedLesson} frequency={frequencyChoices[selectedLesson.id] ?? 2} onBack={clearLessonDetail} onMoreOften={() => lessonMenuMore('more')} onLessOften={() => lessonMenuMore('less')} onLearned={onLearned} />
+      : exerciseTarget ? <ExerciseMenuScreen lesson={exerciseTarget.lesson} exerciseTitle={exerciseTarget.exerciseTitle} frequency={frequencyChoices[`${exerciseTarget.lesson.id}:${exerciseTarget.exerciseTitle}`] ?? 2} onBack={() => setExerciseTarget(null)} onStart={() => {
+        const exercise = exercises.find(item => item.title === exerciseTarget.exerciseTitle);
+        setExerciseTarget(null);
+        startExercise(exercise?.key);
+      }} onChoose={choice => {
+        setFrequencyChoices(current => ({ ...current, [`${exerciseTarget.lesson.id}:${exerciseTarget.exerciseTitle}`]: choice === 'sooner' ? 1 : choice === 'later' ? 3 : 99 }));
+        setExerciseTarget(null);
+      }} />
+      : sectionState ? <SectionDetailsScreen state={sectionState} lessonItems={displayLessons} frequencyChoices={frequencyChoices} onBack={() => setSectionState(null)} onLessonMenu={openLessonMenu} onExerciseMenu={openExerciseMenu} />
+      : <LessonsScreen lessonItems={displayLessons} onSectionDetails={state => setSectionState(state)} onLessonMenu={openLessonMenu} onContinue={() => setExercisePicker(true)} />
+      : tab === 'Words' ? selectedWord ? <WordDetailsScreen word={selectedWord.word} group={selectedWord.group} onBack={() => setSelectedWord(null)} onFrequency={mode => setWordFrequency({ word: selectedWord.word, mode })} onExercise={title => {
+        const key: ExerciseId = title === 'Translate' ? 'translationChoice' : title === 'Bubble letters' ? 'wordTransformation' : title === 'Match' ? 'translationMatch' : 'table';
+        startExercise(key);
+      }} />
+        : wordListGroup ? <WordListScreen group={wordListGroup} onBack={() => setWordListGroup(null)} onWord={word => setSelectedWord({ word, group: wordListGroup })} />
+        : <WordsScreen onWord={(word, group) => setSelectedWord({ word, group })} onGroup={setWordListGroup} />
+      : <SimpleTab tab={tab} />}
+  </DashboardShell></RootProviders>;
 }
 
-function MenuScreen({ onSelect }: { onSelect: (key: ExerciseKey) => void }) {
-  const insets = useSafeAreaInsets();
-  const [activeTheme, setActiveTheme] = useState<ThemeKey>('undersea');
-  const themeExercises = EXERCISES.filter(ex => ex.theme === activeTheme);
+function RootProviders({ children }: { children: ReactNode }) {
+  return <GestureHandlerRootView style={styles.root}><BlackboardBackground><SafeAreaProvider><StatusBar barStyle="light-content" backgroundColor={chalk.background} />{children}</SafeAreaProvider></BlackboardBackground></GestureHandlerRootView>;
+}
 
-  return (
-    <View style={[styles.menu, { paddingTop: insets.top + 16 }]}>
-      <View style={styles.tabs}>
-        {THEMES.map(theme => {
-          const isActive = theme.key === activeTheme;
-          return (
-            <Pressable
-              key={theme.key}
-              style={[styles.tab, isActive && styles.tabActive]}
-              onPress={() => setActiveTheme(theme.key)}>
-              <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
-                {theme.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <ScrollView
-        style={styles.menuScroll}
-        contentContainerStyle={[
-          styles.menuContent,
-          { paddingBottom: insets.bottom + 24 },
-        ]}
-        showsVerticalScrollIndicator={false}>
-        {themeExercises.map(ex => (
-          <Pressable
-            key={ex.key}
-            style={({ pressed }) => [styles.menuButton, pressed && styles.menuButtonPressed]}
-            onPress={() => onSelect(ex.key)}>
-            <Text style={styles.menuButtonText}>{ex.label}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
+function DashboardShell({ children, tab, onTab }: { children: ReactNode; tab: Tab; onTab: (tab: Tab) => void }) {
+  const insets = useSafeAreaInsets();
+  const tabs: Tab[] = ['Lessons', 'Words', 'Themes', 'Settings'];
+  return <View style={styles.dashboard}>
+    <View style={[styles.pageBody, { paddingTop: insets.top }]}>{children}</View>
+    <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+      {tabs.map(item => <Pressable key={item} onPress={() => onTab(item)} style={styles.navItem}>
+        <Text style={[styles.navLabel, tab === item && styles.navLabelActive]}>{item}</Text>{tab === item ? <View style={styles.navUnderline} /> : null}
+      </Pressable>)}
     </View>
-  );
+  </View>;
+}
+
+function FullScreen({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return <View style={[styles.fullScreen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>{children}</View>;
+}
+
+function ExerciseScreen({ exerciseKey, onBack }: { exerciseKey: ExerciseKey; onBack: () => void }) {
+  const insets = useSafeAreaInsets();
+  const Exercise = exerciseComponents[exerciseKey];
+  return <View style={styles.exerciseScreen}><Pressable onPress={onBack} style={[styles.exerciseBack, { top: insets.top + 8 }]}><Text style={styles.backGlyph}>←</Text></Pressable><Exercise /></View>;
+}
+
+function SimpleTab({ tab }: { tab: Exclude<Tab, 'Lessons' | 'Words'> }) {
+  const items = tab === 'Themes' ? ['Undersea', 'Flower Garden', 'Swamp'] : ['Daily reminder', 'Sound effects', 'Text size', 'About'];
+  return <View style={styles.simplePage}><Text style={styles.simpleTitle}>{tab}</Text>{items.map((item, index) => <View key={item} style={styles.simpleItem}><Text style={styles.simpleIcon}>{['✿', '◉', '☼', '✎'][index % 4]}</Text><Text style={styles.simpleLabel}>{item}</Text><Text style={styles.simpleArrow}>›</Text></View>)}</View>;
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  container: {
-    flex: 1,
-  },
-  menu: {
-    flex: 1,
-  },
-  tabs: {
-    flexDirection: 'row',
-    marginHorizontal: 24,
-    marginBottom: 16,
-    backgroundColor: '#e8e8f0',
-    borderRadius: 12,
-    padding: 4,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 9,
-    alignItems: 'center',
-  },
-  tabActive: {
-    backgroundColor: '#1a1a2e',
-  },
-  tabText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#1a1a2e',
-  },
-  tabTextActive: {
-    color: '#fff',
-  },
-  menuScroll: {
-    flex: 1,
-  },
-  menuContent: {
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 24,
-    paddingBottom: 24,
-  },
-  menuButton: {
-    width: '100%',
-    maxWidth: 320,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    backgroundColor: '#1a1a2e',
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  menuButtonPressed: {
-    opacity: 0.7,
-  },
-  menuButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  backButton: {
-    position: 'absolute',
-    zIndex: 100,
-    backgroundColor: 'rgba(46, 204, 113, 0.6)',
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backArrow: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: '700',
-    marginTop: -2,
-  },
+  root: { flex: 1, backgroundColor: 'transparent' }, dashboard: { flex: 1, backgroundColor: 'transparent' }, pageBody: { flex: 1 }, bottomNav: { minHeight: 64, flexDirection: 'row', borderTopWidth: 2, borderColor: '#677073', alignItems: 'center', justifyContent: 'space-around', paddingTop: 8, backgroundColor: 'transparent' }, navItem: { alignItems: 'center', minWidth: 70 }, navLabel: { color: chalk.muted, fontSize: 17, fontStyle: 'italic', fontWeight: '700' }, navLabelActive: { color: chalk.yellow }, navUnderline: { height: 3, backgroundColor: chalk.yellow, width: '90%', marginTop: 4 }, fullScreen: { flex: 1, backgroundColor: 'transparent' }, exerciseScreen: { flex: 1, backgroundColor: 'transparent' }, exerciseBack: { position: 'absolute', left: 10, zIndex: 200, width: 38, height: 38, borderRadius: 20, backgroundColor: 'rgba(32,36,38,0.75)', alignItems: 'center', justifyContent: 'center' }, backGlyph: { color: chalk.paper, fontSize: 25 }, simplePage: { flex: 1, padding: 24, backgroundColor: 'transparent' }, simpleTitle: { color: chalk.yellow, fontSize: 36, fontWeight: '800', fontStyle: 'italic', marginBottom: 24 }, simpleItem: { flexDirection: 'row', padding: 18, borderWidth: 1, borderColor: chalk.line, borderRadius: 16, alignItems: 'center', marginBottom: 12 }, simpleIcon: { color: chalk.yellow, fontSize: 24, width: 40 }, simpleLabel: { color: chalk.paper, flex: 1, fontSize: 18, fontWeight: '700', fontStyle: 'italic' }, simpleArrow: { color: chalk.muted, fontSize: 24 },
 });
-
-export default App;
