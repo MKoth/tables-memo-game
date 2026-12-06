@@ -1,4 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ChalkOutline } from '../ui/ChalkOutline';
+import { ChalkText } from '../ui/ChalkText';
 import { chalk } from '../ui/theme';
 
 export type SessionEndVariant = 'lesson' | 'word' | 'exercise';
@@ -12,28 +14,28 @@ const variants: Record<SessionEndVariant, { title: string; subtitle: string; lab
 export function SessionEndScreen({ variant, onContinue }: { variant: SessionEndVariant; onContinue: () => void }) {
   const screen = variants[variant];
   return <View style={styles.screen}>
-    <Text style={styles.context}>{screen.symbol}  {screen.label}</Text>
-    <Text style={styles.title}>{screen.title}</Text>
-    <Text style={styles.subtitle}>{screen.subtitle}</Text>
+    <View style={styles.context}><Text style={styles.contextSymbol}>{screen.symbol}</Text><ChalkText style={styles.contextLabel}>{screen.label}</ChalkText></View>
+    <ChalkText style={styles.title}>{screen.title}</ChalkText>
+    <ChalkText style={styles.subtitle}>{screen.subtitle}</ChalkText>
     {variant === 'lesson' ? <>
-      <Pressable onPress={onContinue} style={[styles.action, styles.primary]}><Text style={styles.primaryText}>Watch the video</Text><Text style={styles.actionSubtitle}>the cat explains it on the blackboard</Text></Pressable>
-      <Pressable onPress={onContinue} style={styles.action}><Text style={styles.secondaryText}>Read the text</Text><Text style={styles.actionSubtitle}>the same lesson, in writing</Text></Pressable>
+      <Pressable onPress={onContinue} style={[styles.action, styles.primary]}><ChalkOutline color={chalk.mint} radius={28} strokeWidth={2} /><ChalkText style={styles.primaryText}>Watch the video</ChalkText><ChalkText style={styles.actionSubtitle}>the cat explains it on the blackboard</ChalkText></Pressable>
+      <Pressable onPress={onContinue} style={styles.action}><ChalkOutline color={chalk.muted} radius={28} strokeWidth={2} /><ChalkText style={styles.secondaryText}>Read the text</ChalkText><ChalkText style={styles.actionSubtitle}>the same lesson, in writing</ChalkText></Pressable>
     </> : variant === 'word' ? <>
-      <Pressable onPress={onContinue} style={[styles.action, styles.primary]}><Text style={styles.primaryText}>✓ Yes, I’ve learned it</Text><Text style={styles.actionSubtitle}>moves to Learned</Text></Pressable>
-      <Pressable onPress={onContinue} style={styles.action}><Text style={styles.secondaryText}>Not yet</Text><Text style={styles.actionSubtitle}>keep practising</Text></Pressable>
+      <Pressable onPress={onContinue} style={[styles.action, styles.primary]}><ChalkOutline color={chalk.mint} radius={28} strokeWidth={2} /><ChalkText style={styles.primaryText}>✓ Yes, I’ve learned it</ChalkText><ChalkText style={styles.actionSubtitle}>moves to Learned</ChalkText></Pressable>
+      <Pressable onPress={onContinue} style={styles.action}><ChalkOutline color={chalk.muted} radius={28} strokeWidth={2} /><ChalkText style={styles.secondaryText}>Not yet</ChalkText><ChalkText style={styles.actionSubtitle}>keep practising</ChalkText></Pressable>
     </> : <>
-      <Pressable onPress={onContinue} style={[styles.action, styles.primary]}><Text style={styles.primaryText}>Swap in pensar en</Text><Text style={styles.actionSubtitle}>the exercise goes on with a new word</Text></Pressable>
-      <Pressable onPress={onContinue} style={styles.action}><Text style={styles.secondaryText}>Keep soñar con</Text></Pressable>
+      <Pressable onPress={onContinue} style={[styles.action, styles.primary]}><ChalkOutline color={chalk.mint} radius={28} strokeWidth={2} /><ChalkText style={styles.primaryText}>Swap in pensar en</ChalkText><ChalkText style={styles.actionSubtitle}>the exercise goes on with a new word</ChalkText></Pressable>
+      <Pressable onPress={onContinue} style={styles.action}><ChalkOutline color={chalk.muted} radius={28} strokeWidth={2} /><ChalkText style={styles.secondaryText}>Keep soñar con</ChalkText></Pressable>
     </>}
   </View>;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: 'transparent', justifyContent: 'center', paddingHorizontal: 24 },
-  context: { color: chalk.paper, fontSize: 17, fontWeight: '700', fontStyle: 'italic', textAlign: 'center', marginBottom: 28 },
+  context: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginBottom: 28 }, contextSymbol: { color: chalk.paper, fontSize: 17, fontWeight: '700', fontStyle: 'italic' }, contextLabel: { color: chalk.paper, fontSize: 17, fontWeight: '700', fontStyle: 'italic', marginLeft: 8 },
   title: { color: chalk.yellow, fontSize: 35, fontWeight: '800', fontStyle: 'italic', textAlign: 'center' },
   subtitle: { color: chalk.muted, fontSize: 16, fontStyle: 'italic', textAlign: 'center', marginVertical: 24 },
-  action: { borderWidth: 2, borderColor: chalk.muted, borderRadius: 28, padding: 18, alignItems: 'center', marginBottom: 14 },
+  action: { position: 'relative', borderRadius: 28, padding: 18, alignItems: 'center', marginBottom: 14 },
   primary: { borderColor: chalk.mint, backgroundColor: 'rgba(85, 209, 183, 0.1)' },
   primaryText: { color: chalk.mint, fontSize: 23, fontStyle: 'italic', fontWeight: '800', textAlign: 'center' },
   secondaryText: { color: chalk.paper, fontSize: 22, fontStyle: 'italic', fontWeight: '800', textAlign: 'center' },

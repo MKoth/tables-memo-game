@@ -65,9 +65,10 @@ export function FabricPocket({ variation, width, centerRepetitions, tileScale = 
   const totalHeight = Math.max(backHeight, frontTop + frontHeight);
 
   return <View style={{ width, height: totalHeight }}>
-    <Panel config={config.back} repetitions={backRepetitions} scale={backScale} style={{ top: 0, zIndex: 0 }} />
-    <View style={[styles.contentLayer, { top: backHeight * 0.16, height: frontTop, zIndex: 1 }]}>{children}</View>
-    <Image source={config.front.source} resizeMode="stretch" style={{ position: 'absolute', top: frontTop, left: 0, width, height: frontHeight, zIndex: 2 }} />
+    <Panel config={config.back} repetitions={backRepetitions} scale={backScale} shadow style={{ top: 4, left: -3, zIndex: 0 }} />
+    <Panel config={config.back} repetitions={backRepetitions} scale={backScale} style={{ top: 0, zIndex: 1 }} />
+    <View style={[styles.contentLayer, { top: backHeight * 0.16, height: frontTop, zIndex: 2 }]}>{children}</View>
+    <Image source={config.front.source} resizeMode="stretch" style={{ position: 'absolute', top: frontTop, left: 0, width, height: frontHeight, zIndex: 3 }} />
   </View>;
 }
 
@@ -77,11 +78,12 @@ export function getFabricPocketBackHeight(variation: PocketVariation, width: num
   return config.sourceHeight * (width / getSourceWidth(config, repetitions));
 }
 
-function Panel({ config, repetitions, scale, style }: {
+function Panel({ config, repetitions, scale, style, shadow = false }: {
   config: PanelConfiguration;
   repetitions: number;
   scale: number;
   style: object;
+  shadow?: boolean;
 }) {
   const renderedWidth = getSourceWidth(config, repetitions) * scale;
   const renderedHeight = config.sourceHeight * scale;
@@ -97,7 +99,7 @@ function Panel({ config, repetitions, scale, style }: {
 
   return <View pointerEvents="none" style={[styles.panel, style, { width: renderedWidth, height: renderedHeight }]}>
     {slices.map(({ key, crop, x }) => <View key={key} style={{ position: 'absolute', left: x * scale, top: 0, width: crop.width * scale, height: renderedHeight, overflow: 'hidden' }}>
-      <Image source={config.source} resizeMode="stretch" style={{ position: 'absolute', left: -crop.x * scale, top: 0, width: config.sourceWidth * scale, height: renderedHeight }} />
+      <Image source={config.source} resizeMode="stretch" style={[styles.panelImage, { left: -crop.x * scale, width: config.sourceWidth * scale, height: renderedHeight }, shadow && styles.backShadowImage]} />
     </View>)}
   </View>;
 }
@@ -113,5 +115,7 @@ function getCenterRepetitions(config: PanelConfiguration, width: number, scale =
 
 const styles = StyleSheet.create({
   panel: { position: 'absolute', left: 0 },
+  panelImage: { position: 'absolute', top: 0 },
+  backShadowImage: { tintColor: '#000000', opacity: 0.22 },
   contentLayer: { position: 'absolute', left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
 });

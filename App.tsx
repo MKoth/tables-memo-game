@@ -12,6 +12,10 @@ import { WordDetailsScreen, WordFrequencyScreen, WordGroup, WordListScreen, Word
 import { ExerciseId, Lesson, LessonState, exercises, lessons } from './components/app/model';
 import { chalk } from './components/app/ui/theme';
 import { BlackboardBackground } from './components/app/ui/BlackboardBackground';
+import { ChalkOutline } from './components/app/ui/ChalkOutline';
+import { ChalkText } from './components/app/ui/ChalkText';
+import { ChalkFontProvider } from './components/app/ui/ChalkFontProvider';
+import { HandDrawnStroke } from './components/app/ui/strokes/HandDrawnStroke';
 
 type Tab = 'Lessons' | 'Words' | 'Themes' | 'Settings';
 type FrequencyMode = 'more' | 'less';
@@ -90,7 +94,7 @@ export default function App() {
 }
 
 function RootProviders({ children }: { children: ReactNode }) {
-  return <GestureHandlerRootView style={styles.root}><BlackboardBackground><SafeAreaProvider><StatusBar barStyle="light-content" backgroundColor={chalk.background} />{children}</SafeAreaProvider></BlackboardBackground></GestureHandlerRootView>;
+  return <GestureHandlerRootView style={styles.root}><BlackboardBackground><SafeAreaProvider><ChalkFontProvider><StatusBar barStyle="light-content" backgroundColor={chalk.background} />{children}</ChalkFontProvider></SafeAreaProvider></BlackboardBackground></GestureHandlerRootView>;
 }
 
 function DashboardShell({ children, tab, onTab }: { children: ReactNode; tab: Tab; onTab: (tab: Tab) => void }) {
@@ -99,8 +103,9 @@ function DashboardShell({ children, tab, onTab }: { children: ReactNode; tab: Ta
   return <View style={styles.dashboard}>
     <View style={[styles.pageBody, { paddingTop: insets.top }]}>{children}</View>
     <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+      <HandDrawnStroke color="#677073" strokeWidth={1.5} shape="line" styleType="chalkClean" style={styles.navTopRule} seed="bottom-nav-separator" />
       {tabs.map(item => <Pressable key={item} onPress={() => onTab(item)} style={styles.navItem}>
-        <Text style={[styles.navLabel, tab === item && styles.navLabelActive]}>{item}</Text>{tab === item ? <View style={styles.navUnderline} /> : null}
+        <ChalkText style={[styles.navLabel, tab === item && styles.navLabelActive]}>{item}</ChalkText>{tab === item ? <HandDrawnStroke color={chalk.yellow} strokeWidth={2} shape="line" styleType="chalkSketch" style={styles.navUnderline} seed={`nav-underline-${item}`} /> : null}
       </Pressable>)}
     </View>
   </View>;
@@ -114,14 +119,14 @@ function FullScreen({ children }: { children: ReactNode }) {
 function ExerciseScreen({ exerciseKey, onBack }: { exerciseKey: ExerciseKey; onBack: () => void }) {
   const insets = useSafeAreaInsets();
   const Exercise = exerciseComponents[exerciseKey];
-  return <View style={styles.exerciseScreen}><Pressable onPress={onBack} style={[styles.exerciseBack, { top: insets.top + 8 }]}><Text style={styles.backGlyph}>←</Text></Pressable><Exercise /></View>;
+  return <View style={styles.exerciseScreen}><Pressable onPress={onBack} style={[styles.exerciseBack, { top: insets.top + 8 }]}><ChalkOutline color={chalk.paper} radius={20} strokeWidth={1.5} /><Text style={styles.backGlyph}>←</Text></Pressable><Exercise /></View>;
 }
 
 function SimpleTab({ tab }: { tab: Exclude<Tab, 'Lessons' | 'Words'> }) {
   const items = tab === 'Themes' ? ['Undersea', 'Flower Garden', 'Swamp'] : ['Daily reminder', 'Sound effects', 'Text size', 'About'];
-  return <View style={styles.simplePage}><Text style={styles.simpleTitle}>{tab}</Text>{items.map((item, index) => <View key={item} style={styles.simpleItem}><Text style={styles.simpleIcon}>{['✿', '◉', '☼', '✎'][index % 4]}</Text><Text style={styles.simpleLabel}>{item}</Text><Text style={styles.simpleArrow}>›</Text></View>)}</View>;
+  return <View style={styles.simplePage}><ChalkText style={styles.simpleTitle}>{tab}</ChalkText>{items.map((item, index) => <View key={item} style={styles.simpleItem}><ChalkOutline color={chalk.line} radius={16} strokeWidth={1} /><Text style={styles.simpleIcon}>{['✿', '◉', '☼', '✎'][index % 4]}</Text><ChalkText style={styles.simpleLabel}>{item}</ChalkText><Text style={styles.simpleArrow}>›</Text></View>)}</View>;
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: 'transparent' }, dashboard: { flex: 1, backgroundColor: 'transparent' }, pageBody: { flex: 1 }, bottomNav: { minHeight: 64, flexDirection: 'row', borderTopWidth: 2, borderColor: '#677073', alignItems: 'center', justifyContent: 'space-around', paddingTop: 8, backgroundColor: 'transparent' }, navItem: { alignItems: 'center', minWidth: 70 }, navLabel: { color: chalk.muted, fontSize: 17, fontStyle: 'italic', fontWeight: '700' }, navLabelActive: { color: chalk.yellow }, navUnderline: { height: 3, backgroundColor: chalk.yellow, width: '90%', marginTop: 4 }, fullScreen: { flex: 1, backgroundColor: 'transparent' }, exerciseScreen: { flex: 1, backgroundColor: 'transparent' }, exerciseBack: { position: 'absolute', left: 10, zIndex: 200, width: 38, height: 38, borderRadius: 20, backgroundColor: 'rgba(32,36,38,0.75)', alignItems: 'center', justifyContent: 'center' }, backGlyph: { color: chalk.paper, fontSize: 25 }, simplePage: { flex: 1, padding: 24, backgroundColor: 'transparent' }, simpleTitle: { color: chalk.yellow, fontSize: 36, fontWeight: '800', fontStyle: 'italic', marginBottom: 24 }, simpleItem: { flexDirection: 'row', padding: 18, borderWidth: 1, borderColor: chalk.line, borderRadius: 16, alignItems: 'center', marginBottom: 12 }, simpleIcon: { color: chalk.yellow, fontSize: 24, width: 40 }, simpleLabel: { color: chalk.paper, flex: 1, fontSize: 18, fontWeight: '700', fontStyle: 'italic' }, simpleArrow: { color: chalk.muted, fontSize: 24 },
+  root: { flex: 1, backgroundColor: 'transparent' }, dashboard: { flex: 1, backgroundColor: 'transparent' }, pageBody: { flex: 1 }, bottomNav: { position: 'relative', minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 8, backgroundColor: 'transparent' }, navTopRule: { position: 'absolute', left: 0, right: 0, top: 0, height: 2 }, navItem: { alignItems: 'center', minWidth: 70 }, navLabel: { color: chalk.muted, fontSize: 19, fontStyle: 'italic', fontWeight: '700' }, navLabelActive: { color: chalk.yellow }, navUnderline: { height: 3, backgroundColor: 'transparent', width: '90%', marginTop: 4 }, fullScreen: { flex: 1, backgroundColor: 'transparent' }, exerciseScreen: { flex: 1, backgroundColor: 'transparent' }, exerciseBack: { position: 'absolute', left: 10, zIndex: 200, width: 38, height: 38, borderRadius: 20, backgroundColor: 'rgba(32,36,38,0.75)', alignItems: 'center', justifyContent: 'center' }, backGlyph: { color: chalk.paper, fontSize: 25 }, simplePage: { flex: 1, padding: 24, backgroundColor: 'transparent' }, simpleTitle: { color: chalk.yellow, fontSize: 36, fontWeight: '800', fontStyle: 'italic', marginBottom: 24 }, simpleItem: { position: 'relative', flexDirection: 'row', padding: 18, borderRadius: 16, alignItems: 'center', marginBottom: 12 }, simpleIcon: { color: chalk.yellow, fontSize: 24, width: 40 }, simpleLabel: { color: chalk.paper, flex: 1, fontSize: 18, fontWeight: '700', fontStyle: 'italic' }, simpleArrow: { color: chalk.muted, fontSize: 24 },
 });
