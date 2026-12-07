@@ -1,18 +1,19 @@
 import { Canvas, Group, Path, Shader } from '@shopify/react-native-skia';
-import { chalkColorUniform, chalkEffect } from './materials/chalkShader';
+import { chalkColorUniform, chalkEffect, paperInkEffect } from './materials/chalkShader';
 
-export type ChalkIconName = 'check' | 'play' | 'clock' | 'info';
+export type ChalkIconName = 'check' | 'play' | 'clock' | 'info' | 'chevronDown';
 
 const iconPaths: Record<ChalkIconName, string[]> = {
   check: ['M20 6 9 17l-5-5'],
   play: ['M8 5v14l11-7z'],
   clock: ['M12 8v4l3 3', 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z'],
   info: ['M12 16v-4', 'M12 8h.01', 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z'],
+  chevronDown: ['m6 9 6 6 6-6'],
 };
 
-export function ChalkIcon({ name, size, color }: { name: ChalkIconName; size: number; color: string }) {
+export function ChalkIcon({ name, size, color, material = 'chalk' }: { name: ChalkIconName; size: number; color: string; material?: 'chalk' | 'paperInk' }) {
   const scale = size / 24;
-  const effect = chalkEffect;
+  const effect = material === 'paperInk' ? paperInkEffect : chalkEffect;
 
   return <Canvas style={{ width: size, height: size }} pointerEvents="none">
     {effect ? <Group transform={[{ scale }]}>

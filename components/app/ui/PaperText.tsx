@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { Canvas, matchFont, Text as SkiaText } from '@shopify/react-native-skia';
 import { Platform, StyleSheet, Text as NativeText, View, type TextProps, type TextStyle } from 'react-native';
 import { ChalkFontContext } from './ChalkFontProvider';
@@ -8,7 +8,7 @@ import { resolveSystemFontFamily } from './fontFamily';
 export type PaperFont = (typeof paperFonts)[keyof typeof paperFonts];
 
 type TextLine = { text: string; x: number; y: number; height: number };
-type PaperTextProps = TextProps & { font?: PaperFont; inkColor?: PaperInkColor };
+type PaperTextProps = TextProps & { font?: PaperFont; inkColor?: PaperInkColor; onSkiaMeasure?: (width: number) => void };
 const PaperInkContext = createContext<PaperInkColor | null>(null);
 
 export function PaperInkProvider({ children, color }: PropsWithChildren<{ color?: PaperInkColor }>) {
@@ -42,7 +42,7 @@ function resolveWeight(weight: TextStyle['fontWeight'], font: PaperFont): SkiaFo
   return namedWeights[weight] ?? weight as SkiaFontWeight;
 }
 
-export function PaperText({ children, style, onTextLayout, font = paperFonts.shortNote, inkColor, ...props }: PaperTextProps) {
+export function PaperText({ children, style, onTextLayout, onSkiaMeasure, font = paperFonts.shortNote, inkColor, ...props }: PaperTextProps) {
   const [lines, setLines] = useState<TextLine[]>([]);
   const paperInk = useContext(PaperInkContext);
   const [instanceInk] = useState(() => inkColor ?? paperInk ?? pickPaperInkColor());
@@ -56,6 +56,33 @@ export function PaperText({ children, style, onTextLayout, font = paperFonts.sho
   const nativeLineHeight = Math.max(typeof textStyle?.lineHeight === 'number' ? textStyle.lineHeight : 0, fontSize * 1.2);
   const measuredTextStyle = [nativeStyle, { fontSize, lineHeight: nativeLineHeight }, styles.hiddenText];
   const text = flattenText(children);
+  const skiaTextWidth = useMemo(() => matchedFont.measureText(text).width, [matchedFont, text]);
+
+  useEffect(() => {
+    onSkiaMeasure?.(skiaTextWidth);
+  }, [onSkiaMeasure, skiaTextWidth]);
+
+  const singleLineDirect = props.numberOfLines === 1
+    && fontManager != null
+    && text.length > 0
+    && !text.includes('\n')
+    && textStyle?.textAlign !== 'center';
+  if (singleLineDirect) {
+    const baselineShift = (nativeLineHeight - fontSize * 1.2) / 2;
+    return <View style={[styles.wrapper, style, { width: skiaTextWidth, height: nativeLineHeight }]}>
+      <NativeText
+        {...props}
+        style={[measuredTextStyle, styles.offscreen]}
+        onTextLayout={event => {
+          onTextLayout?.(event);
+        }}>
+        {children}
+      </NativeText>
+      <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+        <SkiaText x={0} y={baselineShift + fontSize * 0.78} text={text} font={matchedFont} color={instanceInk} />
+      </Canvas>
+    </View>;
+  }
 
   return <View style={[styles.wrapper, style]}>
     <NativeText
@@ -81,4 +108,5 @@ export function PaperText({ children, style, onTextLayout, font = paperFonts.sho
 const styles = StyleSheet.create({
   wrapper: { position: 'relative' },
   hiddenText: { color: 'transparent', alignSelf: 'stretch' },
+  offscreen: { position: 'absolute', opacity: 0 },
 });

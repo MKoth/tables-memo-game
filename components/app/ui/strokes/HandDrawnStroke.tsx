@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { Canvas, Path, Shader } from '@shopify/react-native-skia';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { chalkColorUniform, chalkStrokeEffect } from '../materials/chalkShader';
+import { chalkColorUniform, chalkStrokeEffect, paperInkStrokeEffect } from '../materials/chalkShader';
 import { hashStrokeSeed, makeHandDrawnStrokePath } from './strokeGeometry';
 import { chalkStrokePresets, type ChalkStrokeStyle } from './strokePresets';
 
@@ -13,6 +13,7 @@ type HandDrawnStrokeProps = {
   styleType?: ChalkStrokeStyle;
   seed?: string | number;
   opacity?: number;
+  material?: 'chalk' | 'paperInk';
   style?: StyleProp<ViewStyle>;
 };
 
@@ -24,6 +25,7 @@ export function HandDrawnStroke({
   styleType = 'chalkClean',
   seed,
   opacity = 1,
+  material = 'chalk',
   style,
 }: HandDrawnStrokeProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -40,7 +42,7 @@ export function HandDrawnStroke({
     seed: stableSeed,
     shape,
   }), [radius, shape, size.height, size.width, stableSeed, strokeWidth, styleType]);
-  const effect = chalkStrokeEffect;
+  const effect = material === 'paperInk' ? paperInkStrokeEffect : chalkStrokeEffect;
 
   return <View pointerEvents="none" style={[style, styles.wrapper]} onLayout={event => {
     const { width, height } = event.nativeEvent.layout;

@@ -1,4 +1,4 @@
-import { useState, type PropsWithChildren } from 'react';
+import { useState, type PropsWithChildren, type RefObject } from 'react';
 import { Image, ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ChalkOutline } from './ChalkOutline';
 import { ChalkFill } from './ChalkFill';
@@ -6,8 +6,8 @@ import { ChalkText } from './ChalkText';
 import { HandDrawnStroke } from './strokes/HandDrawnStroke';
 import { chalk } from './theme';
 
-export function PageFrame({ children, scroll = true }: PropsWithChildren<{ scroll?: boolean }>) {
-  return scroll ? <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>{children}</ScrollView> : <View style={styles.content}>{children}</View>;
+export function PageFrame({ children, scroll = true, scrollRef }: PropsWithChildren<{ scroll?: boolean; scrollRef?: RefObject<ScrollView | null> }>) {
+  return scroll ? <ScrollView ref={scrollRef} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>{children}</ScrollView> : <View style={styles.content}>{children}</View>;
 }
 
 export function PageHeading({ title, subtitle, compact = false }: { title: string; subtitle?: string; compact?: boolean }) {
@@ -26,8 +26,8 @@ export function PaperNote({ source, children, style }: PropsWithChildren<{ sourc
   return <View style={[styles.paperNote, style]}><Image source={source} resizeMode="stretch" style={StyleSheet.absoluteFill} />{children}</View>;
 }
 
-export function ProgressBar({ value, color = chalk.yellow }: { value: number; color?: string }) {
-  return <View style={styles.progress}><ChalkOutline color="#928970" radius={5} strokeWidth={1} /><ChalkFill color={color} style={[styles.progressFill, { width: `${Math.min(100, Math.max(0, value))}%` }]} /></View>;
+export function ProgressBar({ value, color = chalk.yellow, opacity = 1 }: { value: number; color?: string; opacity?: number }) {
+  return <View style={styles.progress}><ChalkOutline color="#928970" radius={5} strokeWidth={1} /><ChalkFill color={color} opacity={opacity} style={[styles.progressFill, { width: `${Math.min(100, Math.max(0, value))}%` }]} /></View>;
 }
 
 export function OutlineButton({ title, onPress, color = chalk.yellow, subtitle }: { title: string; onPress: () => void; color?: string; subtitle?: string }) {

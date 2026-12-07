@@ -1,12 +1,14 @@
-import { Fragment, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Fragment, useRef, useState, type PropsWithChildren, type RefObject } from 'react';
+import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { chalkCatAssets } from '../ui/assets';
 import { BackHeading, CheckRow, OutlineButton, PageFrame, PageHeading, ProgressBar } from '../ui/ChalkUI';
 import { ChalkOutline } from '../ui/ChalkOutline';
+import { PaperOutline } from '../ui/PaperOutline';
 import { ChalkIcon, type ChalkIconName } from '../ui/ChalkIcon';
 import { ChalkText } from '../ui/ChalkText';
-import { PaperInkProvider, PaperText } from '../ui/PaperText';
-import { paperFonts } from '../ui/paperTheme';
+import { PaperText } from '../ui/PaperText';
+import { pickPaperInkColor } from '../ui/paperTheme';
 import { chalk } from '../ui/theme';
 import { FabricPocket, getFabricPocketBackHeight } from '../ui/pockets/FabricPocket';
 import { exercises, Lesson, LessonState } from '../model';
@@ -29,6 +31,65 @@ const lessonStickerGroups = {
   progress: chalkCatAssets.lessonStickers.slice(10, 18),
   ahead: chalkCatAssets.lessonStickers.slice(18),
 };
+
+const lessonChalkColors = [chalk.yellow, chalk.mint, chalk.blue, chalk.coral, '#e8a7c7', '#b6a4e8'];
+
+function washChalkColor(color: string, amount: number) {
+  const channels = [1, 3, 5].map(index => Number.parseInt(color.slice(index, index + 2), 16));
+  const background = [1, 3, 5].map(index => Number.parseInt(chalk.background.slice(index, index + 2), 16));
+  return `#${channels.map((channel, index) => Math.round(channel * (1 - amount) + background[index] * amount).toString(16).padStart(2, '0')).join('')}`;
+}
+
+function getPartStickerLayout(lessonId: string, part: string) {
+  const hash = [...`${lessonId}-${part}`].reduce((value, character) => (value * 31 + character.charCodeAt(0)) >>> 0, 7);
+  const placements = ['flex-start', 'center', 'flex-end'] as const;
+  const tilt = ((hash % 13) - 6) * 1.1;
+  return { alignSelf: placements[hash % placements.length], transform: [{ rotate: `${tilt}deg` }] } as const;
+}
+
+function PartSticker({ source, pinSource, style, index, children }: PropsWithChildren<{
+  source: number;
+  pinSource: number;
+  style: object;
+  index: number;
+}>) {
+  const [width, setWidth] = useState(0);
+  const pinSize = Math.min(21, width * 0.075);
+  const pinLeft = (width - pinSize) / 2;
+  const paperDelay = index * 90;
+  const pinDelay = paperDelay + 200;
+
+  return <Animated.View
+    style={style}
+    entering={FadeIn.duration(280).delay(paperDelay)}
+    exiting={FadeOut.duration(160)}
+    onLayout={event => {
+      const nextWidth = event.nativeEvent.layout.width;
+      setWidth(current => current === nextWidth ? current : nextWidth);
+    }}>
+    <ImageBackground source={source} resizeMode="stretch" style={styles.partPaper}>
+      {children}
+    </ImageBackground>
+    {pinSize > 0 ? <Animated.View pointerEvents="none" style={[styles.pinOverlay, { width: pinSize, height: pinSize, left: pinLeft, top: -pinSize * 0.15 }]} entering={FadeIn.duration(200).delay(pinDelay)} exiting={FadeOut.duration(100)}>
+      <Image source={pinSource} resizeMode="contain" tintColor="#000000" style={[styles.partPinShadow, { width: pinSize, height: pinSize }]} />
+      <Image source={pinSource} resizeMode="contain" style={{ width: pinSize, height: pinSize }} />
+    </Animated.View> : null}
+  </Animated.View>;
+}
+
+function ExerciseDuePill({ label, seed }: { label: string; seed: string }) {
+  const [inkColor] = useState(pickPaperInkColor);
+
+  return <View style={styles.exerciseDuePill}>
+    <PaperOutline color={inkColor} radius={14} strokeWidth={1.5} opacity={0.9} seed={seed} />
+    <PaperText numberOfLines={1} inkColor={inkColor} style={styles.exerciseDue}>{label}</PaperText>
+    <ChalkIcon name="chevronDown" size={13} color={inkColor} material="paperInk" />
+  </View>;
+}
+
+function ExerciseName({ title }: { title: string }) {
+  return <PaperText numberOfLines={1} style={styles.exerciseTitle}>{title}</PaperText>;
+}
 
 export function LessonsScreen({ lessonItems, onSectionDetails, onLessonMenu, onContinue }: LessonsScreenProps) {
   const { height, width } = useWindowDimensions();
@@ -122,27 +183,65 @@ function InProgressShelf({ lessonItems, onLessonMenu, onSectionDetails, onContin
 export function SectionDetailsScreen({ state, lessonItems, frequencyChoices, onBack, onLessonMenu, onExerciseMenu }: {
   state: LessonState; lessonItems: Lesson[]; frequencyChoices: Record<string, number>; onBack: () => void; onLessonMenu: (lesson: Lesson) => void; onExerciseMenu: (lesson: Lesson, exerciseTitle: string) => void;
 }) {
+  const { width: screenWidth } = useWindowDimensions();
   const names = { learned: 'Learned', progress: 'In progress', ahead: 'Lessons ahead' };
   const list = lessonItems.filter(lesson => lesson.state === state);
+  const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null);
+  const [lessonColors] = useState(() => Object.fromEntries(lessonItems.map(lesson => [
+    lesson.id,
+    lessonChalkColors[Math.floor(Math.random() * lessonChalkColors.length)],
+  ])) as Record<string, string>);
+  const scrollRef = useRef<ScrollView | null>(null);
+  const lessonTops = useRef<Record<string, number>>({});
+  const scrollLessonToTop = (lessonId: string) => {
+    const top = lessonTops.current[lessonId] ?? 0;
+    scrollRef.current?.scrollTo({ y: Math.max(0, top - 8), animated: true });
+  };
   return <>
     <BackHeading title={names[state]} count={`${list.length} lessons`} onBack={onBack} />
-    <PageFrame>
-      {list.map((lesson: Lesson) => <View key={lesson.id} style={styles.detailLesson}>
-        <Pressable onPress={() => onLessonMenu(lesson)} style={styles.lessonSummary}><ChalkOutline color="#d3d0c6" radius={18} strokeWidth={1.5} />
-          <View style={[styles.lessonIconTile, { backgroundColor: lesson.tint }]}><Text style={styles.lessonIconText}>{lesson.icon}</Text></View>
-          <View style={styles.lessonSummaryCopy}><ChalkText style={styles.lessonSummaryTitle}>{lesson.title}</ChalkText><ChalkText style={styles.detailMeta}>{lesson.parts.length} parts · {lesson.parts.length * 4} exercises</ChalkText><ChalkText style={styles.detailMeta}>{lesson.percent} / 100 words</ChalkText><ChalkText style={styles.frequencyText}>returns in {frequencyChoices[lesson.id] === 1 ? '1 session' : frequencyChoices[lesson.id] === 3 ? '3 sessions' : lesson.state === 'progress' ? '2 sessions' : 'next session'}⌄</ChalkText></View>
-          <Text style={styles.chevron}>⌄</Text>
+    <PageFrame scrollRef={scrollRef as RefObject<ScrollView>}>
+      {list.map((lesson: Lesson) => {
+        const expanded = expandedLessonId === lesson.id;
+        const lessonIndex = list.findIndex(item => item.id === lesson.id);
+        const lessonSticker = lessonStickerGroups[state][lessonIndex % lessonStickerGroups[state].length];
+        const chalkColor = lessonColors[lesson.id];
+        const outlineColor = washChalkColor(chalkColor, 0.4);
+        return <Animated.View key={lesson.id} layout={LinearTransition} style={styles.detailLesson} onLayout={event => {
+          lessonTops.current[lesson.id] = event.nativeEvent.layout.y;
+        }}>
+        <View style={styles.lessonItem}>
+        <ChalkOutline color={outlineColor} radius={18} strokeWidth={3} seed={`lesson-item-${lesson.id}`} />
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => {
+          const next = expandedLessonId === lesson.id ? null : lesson.id;
+          setExpandedLessonId(next);
+          if (next) scrollLessonToTop(lesson.id);
+        }} style={styles.lessonSummary}>
+          <Image source={lessonSticker} resizeMode="contain" style={styles.detailLessonSticker} />
+          <View style={styles.lessonSummaryCopy}><ChalkText style={styles.lessonSummaryTitle}>{lesson.title}</ChalkText><ChalkText style={styles.detailMeta}>{lesson.parts.length} parts · {lesson.parts.length * 4} exercises</ChalkText><ChalkText style={styles.detailMeta}>{lesson.percent} / 100 words</ChalkText><View style={styles.frequencyRow}><View style={styles.frequencyUnderline}><ChalkText style={styles.frequencyText}>returns in {frequencyChoices[lesson.id] === 1 ? '1 session' : frequencyChoices[lesson.id] === 3 ? '3 sessions' : lesson.state === 'progress' ? '2 sessions' : 'next session'}</ChalkText></View></View></View>
+          <View style={[styles.lessonChevron, expanded && styles.chevronExpanded]}><ChalkIcon name="chevronDown" size={22} color={chalk.muted} /></View>
         </Pressable>
-        <ProgressBar value={lesson.percent} color={chalk.blue} />
-      {lesson.parts.map((part, partIndex) => <View key={part} style={styles.partNote}><PaperInkProvider>
-          <Image source={chalkCatAssets.wordNote} resizeMode="stretch" style={styles.noteHeaderArt} />
-          <Image source={chalkCatAssets.magnetPin} style={styles.paperPin} />
-           <Pressable onPress={() => onLessonMenu(lesson)}><PaperText style={styles.partTitle}>{part}</PaperText><PaperText font={paperFonts.readable} style={styles.partMeta}>6 exercises · 30 / 200 words</PaperText></Pressable>
-           {exercises.slice(partIndex ? 3 : 0, partIndex ? 6 : 3).map((exercise, index) => <Pressable key={exercise.id} onPress={() => onExerciseMenu(lesson, exercise.title)} style={styles.exerciseRow}>
-             <PaperText font={paperFonts.readable} style={styles.exerciseIndex}>{partIndex * 3 + index + 1}.</PaperText><PaperText font={paperFonts.readable} style={styles.exerciseTitle}>{exercise.title}</PaperText><PaperText font={paperFonts.readable} style={styles.exerciseDue}>in {index + 1} sessions⌄</PaperText>
-          </Pressable>)}
-          </PaperInkProvider></View>)}
-      </View>)}
+        <ProgressBar value={lesson.percent} color={washChalkColor(chalkColor, 0.2)} />
+        </View>
+      {expanded ? lesson.parts.map((part, partIndex) => {
+        const partExercises = exercises.slice(partIndex ? 3 : 0, partIndex ? 6 : 3);
+        return <PartSticker key={part} index={partIndex} source={chalkCatAssets.paperStickers[(lessonIndex + partIndex) % chalkCatAssets.paperStickers.length]} pinSource={chalkCatAssets.pins[(lessonIndex + partIndex) % chalkCatAssets.pins.length]} style={[styles.partNote, { maxWidth: screenWidth - 40 }, getPartStickerLayout(lesson.id, part)]}>
+          <View style={styles.partContent}>
+            <Pressable onPress={() => onLessonMenu(lesson)}>
+              <PaperText numberOfLines={2} style={styles.partTitle}>{part}</PaperText>
+              <PaperText numberOfLines={1} style={styles.partMeta}>6 exercises · 30 / 200 words</PaperText>
+            </Pressable>
+            {partExercises.map((exercise, index) => <Pressable key={exercise.id} onPress={() => onExerciseMenu(lesson, exercise.title)} style={styles.exerciseRow}>
+              <View style={styles.exerciseCopy}>
+                <PaperText numberOfLines={1} style={styles.exerciseIndex}>{index + 1}.</PaperText>
+                <ExerciseName title={exercise.title} />
+              </View>
+              <ExerciseDuePill label={`in ${index + 1} sessions`} seed={`exercise-due-${exercise.id}`} />
+            </Pressable>)}
+          </View>
+        </PartSticker>;
+      }) : null}
+      </Animated.View>;
+      })}
     </PageFrame>
   </>;
 }
@@ -203,7 +302,7 @@ const styles = StyleSheet.create({
    inProgressContent: { flex: 1, justifyContent: 'space-between' },
     lessonShelf: { height: 142 }, lessonShelfCompact: { height: 120 }, lessonCards: { height: '100%', position: 'relative' }, lessonSticker: { position: 'absolute', top: 0, alignItems: 'center', justifyContent: 'center', overflow: 'visible' }, lessonPinsLayer: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 100, overflow: 'visible' }, lessonPin: { position: 'absolute', zIndex: 100 }, lessonPaperBackground: { position: 'absolute' }, lessonPaperShadow: { position: 'absolute', opacity: 0.2 }, lessonStickerTitle: { position: 'absolute', left: 2, right: 2, bottom: 3, color: chalk.ink, fontSize: 10, lineHeight: 11, fontWeight: '800', textAlign: 'center' },
     pocketStickers: { position: 'relative', overflow: 'visible' }, pocketSticker: { position: 'absolute', overflow: 'visible' }, continueButton: { position: 'relative', alignSelf: 'center', borderRadius: 48, minWidth: 230, paddingHorizontal: 26, paddingVertical: 9, alignItems: 'center', marginTop: 6 }, continueButtonCompact: { minHeight: 48, paddingVertical: 5 }, continueText: { color: chalk.paper, fontSize: 23, fontWeight: '800', fontStyle: 'italic' },
-   detailLesson: { marginBottom: 19 }, lessonSummary: { position: 'relative', padding: 14, backgroundColor: chalk.panel, borderWidth: 0, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }, lessonIconTile: { width: 56, height: 56, borderRadius: 12, borderWidth: 4, borderColor: chalk.paper, alignItems: 'center', justifyContent: 'center' }, lessonIconText: { color: chalk.ink, fontSize: 26 }, lessonSummaryCopy: { flex: 1 }, lessonSummaryTitle: { color: chalk.paper, fontSize: 20, fontWeight: '800', fontStyle: 'italic' }, detailMeta: { color: chalk.muted, fontSize: 13, marginTop: 3, fontStyle: 'italic' }, frequencyText: { color: chalk.yellow, fontSize: 14, fontWeight: '700', marginTop: 5, fontStyle: 'italic' }, chevron: { color: chalk.muted, fontSize: 24 }, partNote: { minHeight: 138, marginTop: 12, padding: 15, backgroundColor: '#f5e1a1', borderRadius: 5, overflow: 'visible' }, noteHeaderArt: { position: 'absolute', top: 0, left: 0, width: '100%', height: 72 }, paperPin: { position: 'absolute', top: -9, left: '48%', width: 22, height: 22 }, partTitle: { color: chalk.ink, fontSize: 20, fontWeight: '800', fontStyle: 'italic' }, partMeta: { color: '#655b48', fontSize: 13, marginTop: 3 }, exerciseRow: { minHeight: 35, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderStyle: 'dashed', borderColor: '#91815e', gap: 4 }, exerciseIndex: { color: chalk.ink, width: 22, fontWeight: '700' }, exerciseTitle: { color: chalk.ink, flex: 1, fontSize: 14, fontStyle: 'italic', fontWeight: '700' }, exerciseDue: { color: '#655b48', fontSize: 11, fontStyle: 'italic' },
+    detailLesson: { marginBottom: 19 }, lessonItem: { position: 'relative', padding: 14, borderRadius: 18 }, lessonSummary: { position: 'relative', flexDirection: 'row', alignItems: 'center', gap: 12 }, detailLessonSticker: { width: 64, height: 64 }, lessonIconTile: { width: 56, height: 56, borderRadius: 12, borderWidth: 4, borderColor: chalk.paper, alignItems: 'center', justifyContent: 'center' }, lessonIconText: { color: chalk.ink, fontSize: 26 }, lessonSummaryCopy: { flex: 1 }, lessonSummaryTitle: { color: chalk.paper, fontSize: 20, fontWeight: '800', fontStyle: 'italic' }, detailMeta: { color: chalk.muted, fontSize: 13, marginTop: 3, fontStyle: 'italic' }, frequencyRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 5, alignSelf: 'flex-start' }, frequencyText: { color: chalk.yellow, fontSize: 14, fontWeight: '700', fontStyle: 'italic' }, frequencyUnderline: { borderBottomWidth: 1, borderStyle: 'dashed', borderColor: chalk.yellow, paddingBottom: 2 }, lessonChevron: { marginRight: 8 }, chevronExpanded: { transform: [{ rotate: '180deg' }] }, partNote: { position: 'relative', overflow: 'visible', alignSelf: 'center', alignItems: 'stretch', marginTop: -5 }, partPaper: { position: 'relative', overflow: 'visible', justifyContent: 'center', paddingVertical: 18, shadowColor: '#000000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 4, elevation: 4 }, pinOverlay: { position: 'absolute', zIndex: 2 }, partPinShadow: { position: 'absolute', opacity: 0.35, left: -2, top: 1 }, partContent: { alignSelf: 'stretch', alignItems: 'stretch', minWidth: 0, maxWidth: '100%', paddingHorizontal: 20 }, partTitle: { color: chalk.ink, fontSize: 16, lineHeight: 19, fontWeight: '800', fontStyle: 'italic', textAlign: 'center' }, partMeta: { color: '#655b48', fontSize: 11, marginTop: 2, marginBottom: 6, textAlign: 'center' }, exerciseRow: { minHeight: 38, flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', gap: 8 }, exerciseCopy: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 3, overflow: 'hidden' }, exerciseIndex: { color: '#655b48', fontSize: 11, fontWeight: '700' }, exerciseTitle: { flexShrink: 1, minWidth: 0, color: chalk.ink, fontSize: 12, fontStyle: 'italic', fontWeight: '700' }, exerciseDuePill: { position: 'relative', flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0, marginLeft: 'auto', paddingHorizontal: 12, paddingVertical: 7 }, exerciseDue: { color: '#655b48', fontSize: 11, fontStyle: 'italic', textAlign: 'right' },
    lessonMenuCard: { position: 'relative', alignItems: 'center', padding: 20, backgroundColor: chalk.panel, borderWidth: 0, borderRadius: 18, marginBottom: 20 }, menuActions: { gap: 12 }, exerciseMenuCard: { position: 'relative', minHeight: 100, padding: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 0, borderRadius: 18, marginBottom: 20 }, exerciseMenuTitle: { color: chalk.paper, fontSize: 25, fontWeight: '800', fontStyle: 'italic' }, wordToken: { alignSelf: 'flex-start', borderRadius: 8, backgroundColor: '#f2df9e', paddingHorizontal: 15, paddingVertical: 12, marginBottom: 14 }, wordTokenText: { color: chalk.ink, fontSize: 20, fontWeight: '800', fontStyle: 'italic' }, scopeDescription: { color: chalk.muted, fontSize: 16, fontStyle: 'italic', marginBottom: 12 }, scopeSectionTitle: { color: chalk.yellow, fontSize: 19, fontWeight: '800', fontStyle: 'italic', marginTop: 20 }, scopeSave: { marginTop: 22, marginBottom: 15 },
   sectionHeadingWide: { marginLeft: -14, gap: 4 },
   sectionIconLarge: { width: 34, alignItems: 'center', justifyContent: 'center' },
