@@ -5,31 +5,67 @@ import { chalkCatAssets } from '../ui/assets';
 import { BackHeading, OutlineButton, PageFrame, PageHeading } from '../ui/ChalkUI';
 import { ChalkFill } from '../ui/ChalkFill';
 import { ChalkOutline } from '../ui/ChalkOutline';
-import { ChalkIcon } from '../ui/ChalkIcon';
+import { ChalkIcon, type ChalkIconName } from '../ui/ChalkIcon';
 import { ChalkText } from '../ui/ChalkText';
 import { PaperText } from '../ui/PaperText';
+import { paperFonts, paperInkColors } from '../ui/paperTheme';
 import { HandDrawnStroke } from '../ui/strokes/HandDrawnStroke';
 import { chalk } from '../ui/theme';
 
 export type WordGroup = 'learned' | 'progress' | 'ahead';
 
 const words = allWordLists.flatMap(list => list.words);
-const wordGroups: { key: WordGroup; title: string; count: string; color: string; icon: string }[] = [
-  { key: 'learned', title: 'Words learned', count: '1,240', color: '#cce4dd', icon: '✓' },
-  { key: 'progress', title: 'Words in progress', count: '86', color: '#f4df9e', icon: '▶' },
-  { key: 'ahead', title: 'Words ahead', count: '1,674', color: 'transparent', icon: '◷' },
+const wordGroups: { key: WordGroup; title: string; count: string; color: string; icon: ChalkIconName }[] = [
+  { key: 'learned', title: 'Words learned', count: '1,240', color: '#cce4dd', icon: 'check' },
+  { key: 'progress', title: 'Words in progress', count: '86', color: '#f4df9e', icon: 'play' },
+  { key: 'ahead', title: 'Words ahead', count: '1,674', color: 'transparent', icon: 'clock' },
 ];
 
 export function WordsScreen({ onWord, onGroup }: { onWord: (word: WordEntry, group: WordGroup) => void; onGroup: (group: WordGroup) => void }) {
-  return <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
-    <PageHeading title="Words" subtitle="Small number = how many times shown" />
+  const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
+  const [headingHeight, setHeadingHeight] = useState(0);
+  const [sectionHeadingHeight, setSectionHeadingHeight] = useState(0);
+  const reservedHeight = headingHeight + sectionHeadingHeight * wordGroups.length + 92;
+  const cloudHeight = Math.max(0, pageSize.height - reservedHeight);
+  const baseRows = Math.max(1, Math.floor(cloudHeight / (wordGroups.length * 51)));
+  const extraRows = Math.min(wordGroups.length - 1, Math.floor(Math.max(0, cloudHeight - baseRows * wordGroups.length * 51) / 51));
+  const cloudWidth = Math.max(0, pageSize.width - 40);
+  return <View style={styles.page} onLayout={event => {
+    const { width, height } = event.nativeEvent.layout;
+    setPageSize(current => current.width === width && current.height === height ? current : { width, height });
+  }}>
+    <View onLayout={event => setHeadingHeight(event.nativeEvent.layout.height)}><PageHeading title="Words" subtitle="Small number = how many times shown" compact /></View>
     {wordGroups.map((group, groupIndex) => <View key={group.key} style={styles.group}>
-      <View style={styles.groupHeading}><Text style={[styles.groupIcon, { color: groupIndex === 0 ? chalk.mint : groupIndex === 1 ? chalk.yellow : chalk.muted }]}>{group.icon}</Text><ChalkText style={styles.groupTitle}>{group.count} {group.title.toLowerCase().replace('words ', 'words ')}</ChalkText><Pressable onPress={() => onGroup(group.key)} style={[styles.detailsPill, styles.detailsPillLarge, styles.shaderOutline]}><ChalkOutline color={chalk.line} radius={18} strokeWidth={2} /><View style={styles.detailsContent}><ChalkText style={styles.detailsTextLarge}>More details</ChalkText><ChalkIcon name="info" size={16} color={chalk.muted} /></View></Pressable></View>
-      <View style={[styles.wordCloud, styles.wordCloudShader]}><HandDrawnStroke color="#586064" strokeWidth={1} shape="line" styleType="chalkClean" style={styles.wordCloudRule} seed="word-cloud-separator" />{wordsForGroup(group.key).slice(0, 10).map((word, index) => <WordChip key={`${word.spanish}-${index}`} word={word} count={(index * 7 + 4) % 20 + 1} color={group.color} dashed={group.key === 'ahead'} onPress={() => onWord(word, group.key)} />)}
-        <Pressable onPress={() => onGroup(group.key)} style={[styles.moreChip, styles.shaderOutline]}><ChalkOutline color={chalk.yellow} radius={9} strokeWidth={2} /><ChalkText style={styles.moreText}>+ more ›</ChalkText></Pressable>
-      </View>
+      <View onLayout={event => {
+        const height = event.nativeEvent.layout.height;
+        setSectionHeadingHeight(current => current === height ? current : height);
+      }} style={styles.groupHeading}><View style={styles.groupIcon}><ChalkIcon name={group.icon} size={34} color={groupIndex === 0 ? chalk.mint : groupIndex === 1 ? chalk.yellow : chalk.muted} /></View><ChalkText numberOfLines={1} style={styles.groupTitle}>{group.count} {group.title.toLowerCase().replace('words ', 'words ')}</ChalkText><Pressable onPress={() => onGroup(group.key)} style={[styles.detailsPill, styles.detailsPillLarge, styles.shaderOutline]}><ChalkOutline color={chalk.line} radius={18} strokeWidth={2} /><View style={styles.detailsContent}><ChalkText style={styles.detailsTextLarge}>More details</ChalkText><ChalkIcon name="info" size={16} color={chalk.muted} /></View></Pressable></View>
+      <View style={[styles.wordCloud, styles.wordCloudShader]}><HandDrawnStroke color="#586064" strokeWidth={1} shape="line" styleType="chalkClean" style={styles.wordCloudRule} seed="word-cloud-separator" />{overviewWordsForGroup(group.key).slice(0, getVisibleWordCount(overviewWordsForGroup(group.key), cloudWidth, baseRows + (groupIndex >= wordGroups.length - extraRows ? 1 : 0))).map((word, index) => <WordChip key={`${word.spanish}-${index}`} word={word} count={(index * 7 + 4) % 20 + 1} onPress={() => onWord(word, group.key)} />)}<Pressable onPress={() => onGroup(group.key)} style={styles.moreEllipsis}><ChalkText style={styles.moreEllipsisText}>…</ChalkText></Pressable></View>
     </View>)}
-  </ScrollView>;
+  </View>;
+}
+
+function getVisibleWordCount(groupWords: WordEntry[], availableWidth: number, maxRows: number) {
+  let wordIndex = 0;
+  for (let row = 0; row < maxRows && wordIndex < groupWords.length; row += 1) {
+    let usedWidth = 0;
+    const isLastRow = row === maxRows - 1;
+    while (wordIndex < groupWords.length) {
+      const gap = usedWidth > 0 ? 1 : 0;
+      const wordWidth = getWordChipWidth(groupWords[wordIndex].spanish);
+      const ellipsisWidth = isLastRow ? 56 : 0;
+      if (usedWidth + gap + wordWidth + ellipsisWidth > availableWidth) break;
+      usedWidth += gap + wordWidth;
+      wordIndex += 1;
+    }
+    if (usedWidth === 0) break;
+  }
+  return wordIndex;
+}
+
+function getWordChipWidth(word: string) {
+  const textWidth = [...word].reduce((width, character) => width + (/[ilíì!.,'’]/i.test(character) ? 7 : /[mwñ]/i.test(character) ? 16 : 12), 0);
+  return Math.max(72, textWidth + 34);
 }
 
 export function WordListScreen({ group, onBack, onWord }: { group: WordGroup; onBack: () => void; onWord: (word: WordEntry) => void }) {
@@ -45,7 +81,7 @@ export function WordListScreen({ group, onBack, onWord }: { group: WordGroup; on
     <BackHeading title={group === 'progress' ? 'In progress' : group === 'learned' ? 'Learned' : 'Words ahead'} count={`${group === 'progress' ? 86 : list.length} words`} onBack={onBack} />
     <View style={styles.filters}>{filters.map(item => <Pressable key={item} onPress={() => setFilter(item)} style={[styles.filterChip, styles.shaderOutline, filter === item && styles.filterActive]}><ChalkOutline color={filter === item ? chalk.yellow : chalk.line} radius={20} strokeWidth={1.5} /><ChalkText style={[styles.filterText, filter === item && styles.filterTextActive]}>{item}</ChalkText></Pressable>)}</View>
     <ScrollView contentContainerStyle={styles.listPage} showsVerticalScrollIndicator={false}>
-      <View style={[styles.wordCloud, styles.wordCloudShader]}><HandDrawnStroke color="#586064" strokeWidth={1} shape="line" styleType="chalkClean" style={styles.wordCloudRule} seed="word-list-separator" />{visibleWords.map((word, index) => <WordChip key={`${word.spanish}-${index}`} word={word} count={(index * 7 + 4) % 20 + 1} color={group === 'progress' ? '#f4df9e' : group === 'learned' ? '#cce4dd' : 'transparent'} dashed={group === 'ahead'} onPress={() => onWord(word)} />)}</View>
+      <View style={[styles.wordCloud, styles.wordCloudShader]}><HandDrawnStroke color="#586064" strokeWidth={1} shape="line" styleType="chalkClean" style={styles.wordCloudRule} seed="word-list-separator" />{visibleWords.map((word, index) => <WordChip key={`${word.spanish}-${index}`} word={word} count={(index * 7 + 4) % 20 + 1} onPress={() => onWord(word)} />)}</View>
       {group === 'progress' ? visibleWords.map(word => <Pressable key={word.spanish} onPress={() => onWord(word)} style={[styles.wordProgressCard, styles.shaderCard]}><ChalkOutline color={chalk.yellow} radius={20} strokeWidth={1.5} />
         <ChalkText style={styles.wordProgressSpanish}>{word.spanish}</ChalkText><ChalkText style={styles.wordProgressMeaning}>{word.english} · verb + phrase</ChalkText>
         <ChalkText style={styles.wordProgressMeta}>WHERE IT LIVES</ChalkText><ChalkText style={styles.wordProgressLesson}>Prepositions · Hidden word · learning 1×</ChalkText>
@@ -93,10 +129,13 @@ export function WordFrequencyScreen({ word, mode, onBack, onSave }: {
   </>;
 }
 
-function WordChip({ word, count, color, dashed, onPress }: { word: WordEntry; count: number; color: string; dashed: boolean; onPress: () => void }) {
-  return <Pressable onPress={onPress} style={[styles.wordChip, dashed ? styles.wordChipDashed : styles.wordChipSolid, { backgroundColor: color }]}>
-    {color !== 'transparent' ? <Image source={chalkCatAssets.wordNote} resizeMode="stretch" style={styles.wordNoteImage} /> : null}
-    {color === 'transparent' ? <Text style={[styles.wordChipText, { color: chalk.muted }]}>{word.spanish}</Text> : <PaperText style={styles.wordChipText}>{word.spanish}</PaperText>}<Text style={styles.wordCount}>{count}</Text>
+function WordChip({ word, count, onPress }: { word: WordEntry; count: number; onPress: () => void }) {
+  const wordHash = word.spanish.split('').reduce((total, character) => total + character.charCodeAt(0), 0);
+  const stickerIndex = wordHash % chalkCatAssets.paperStickers.length;
+  return <Pressable onPress={onPress} style={[styles.wordChip, { width: getWordChipWidth(word.spanish) }]}>
+    <Image source={chalkCatAssets.paperStickers[stickerIndex]} resizeMode="stretch" style={styles.wordNoteImage} />
+    <View style={styles.wordChipContent}><PaperText numberOfLines={1} style={styles.wordChipText}>{word.spanish}</PaperText></View>
+    <PaperText font={paperFonts.readable} inkColor={paperInkColors[wordHash % paperInkColors.length]} style={styles.wordCount}>{count}</PaperText>
   </Pressable>;
 }
 
@@ -106,8 +145,14 @@ function wordsForGroup(group: WordGroup): WordEntry[] {
   return words.slice(19);
 }
 
+function overviewWordsForGroup(group: WordGroup): WordEntry[] {
+  const examples = wordsForGroup(group);
+  return Array.from({ length: 60 }, (_, index) => examples[index % examples.length]);
+}
+
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 30 }, group: { marginBottom: 26 }, groupHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }, groupIcon: { fontSize: 24, width: 30, textAlign: 'center' }, groupTitle: { color: chalk.paper, fontSize: 16, flex: 1, fontWeight: '700', fontStyle: 'italic' }, detailsPill: { borderWidth: 1, borderStyle: 'dashed', borderColor: chalk.line, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 6 }, detailsText: { color: chalk.muted, fontSize: 11, fontStyle: 'italic' }, wordCloud: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, borderTopWidth: 1, borderColor: '#586064', paddingTop: 12 }, wordChip: { position: 'relative', overflow: 'visible', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1.5, borderColor: '#e5e0d3', marginTop: 4, minHeight: 40, justifyContent: 'center' }, wordChipSolid: { borderStyle: 'solid' }, wordChipDashed: { borderStyle: 'dashed' }, wordChipText: { color: chalk.ink, fontSize: 16, fontWeight: '800', fontStyle: 'italic' }, wordNoteImage: { position: 'absolute', width: '100%', height: '100%', borderRadius: 8 }, wordCount: { position: 'absolute', right: -7, top: -10, color: chalk.paper, backgroundColor: chalk.background, borderColor: chalk.paper, borderWidth: 2, borderRadius: 16, minWidth: 24, textAlign: 'center', fontSize: 11, fontWeight: '800' }, moreChip: { borderWidth: 2, borderColor: chalk.yellow, borderRadius: 9, paddingHorizontal: 12, justifyContent: 'center' }, moreText: { color: chalk.yellow, fontWeight: '800' }, filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 12 }, filterChip: { borderColor: chalk.line, borderWidth: 1.5, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7 }, filterActive: { borderColor: chalk.yellow }, filterText: { color: chalk.muted, fontStyle: 'italic' }, filterTextActive: { color: chalk.yellow }, listPage: { paddingHorizontal: 20, paddingBottom: 28 }, wordProgressCard: { marginTop: 14, padding: 18, borderWidth: 1.5, borderColor: chalk.yellow, borderRadius: 20, backgroundColor: chalk.panel }, wordProgressSpanish: { color: chalk.yellow, fontSize: 26, fontWeight: '800', fontStyle: 'italic' }, wordProgressMeaning: { color: chalk.muted, fontSize: 15, fontStyle: 'italic', marginTop: 4 }, wordProgressMeta: { color: chalk.muted, marginTop: 17, fontSize: 13, fontStyle: 'italic' }, wordProgressLesson: { color: chalk.paper, marginTop: 8, fontSize: 16, fontWeight: '700' }, detailPage: { paddingHorizontal: 20, paddingBottom: 30 }, wordDetailCard: { padding: 20, borderWidth: 2, borderColor: chalk.yellow, borderRadius: 22, backgroundColor: chalk.panel }, wordTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, wordDetailSpanish: { color: chalk.yellow, fontSize: 32, fontWeight: '900', fontStyle: 'italic' }, wordNumber: { color: chalk.paper, fontSize: 32, fontWeight: '800' }, wordDetailMeaning: { color: chalk.muted, fontSize: 16, fontStyle: 'italic', marginTop: 4 }, wordSectionTitle: { color: chalk.muted, fontSize: 14, marginTop: 21, fontStyle: 'italic' }, locationRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, marginBottom: 8 }, locationIcon: { fontSize: 24, color: chalk.yellow }, locationTitle: { color: chalk.paper, fontSize: 19, fontWeight: '800', fontStyle: 'italic' }, statusRow: { minHeight: 43, borderBottomWidth: 1, borderColor: '#454c4e', flexDirection: 'row', alignItems: 'center', gap: 10 }, statusMark: { width: 26, fontSize: 21, textAlign: 'center' }, statusName: { flex: 1, color: chalk.paper, fontSize: 16, fontStyle: 'italic' }, statusMeta: { color: chalk.muted, fontSize: 13, fontStyle: 'italic' }, wordActions: { gap: 10, marginTop: 20 }, wordToken: { alignSelf: 'flex-start', borderRadius: 8, backgroundColor: '#f2df9e', paddingHorizontal: 15, paddingVertical: 10, marginBottom: 12 }, wordTokenText: { color: chalk.ink, fontSize: 20, fontWeight: '800', fontStyle: 'italic' }, wordFrequencyHint: { color: chalk.muted, fontSize: 16, fontStyle: 'italic', marginBottom: 16 }, exerciseCheckRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 63, borderBottomWidth: 1, borderStyle: 'dashed', borderColor: '#50585b' }, checkbox: { width: 30, height: 30, borderWidth: 2, borderRadius: 6, borderColor: chalk.muted, color: chalk.mint, textAlign: 'center', textAlignVertical: 'center', fontSize: 21 }, checkboxChecked: { borderColor: chalk.mint }, exerciseCheckCopy: { flex: 1 }, exerciseCheckTitle: { color: chalk.paper, fontSize: 18, fontStyle: 'italic', fontWeight: '700' }, exerciseCheckHint: { color: chalk.muted, fontSize: 13, fontStyle: 'italic' }, learnedStats: { flexDirection: 'row', gap: 10, marginBottom: 15 }, statBox: { flex: 1, color: chalk.paper, padding: 16, borderWidth: 1.5, borderColor: chalk.muted, borderRadius: 14, textAlign: 'center', fontSize: 15 }, frequencySave: { marginTop: 22, marginBottom: 12 },
+  page: { flex: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, justifyContent: 'flex-start' }, group: { marginBottom: 6 }, groupHeading: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -14, marginBottom: 6 }, groupIcon: { width: 34, alignItems: 'center', justifyContent: 'center' }, groupTitle: { color: chalk.paper, fontSize: 19, flex: 1, fontWeight: '700', fontStyle: 'italic' }, detailsPill: { borderWidth: 1, borderStyle: 'dashed', borderColor: chalk.line, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 6 }, detailsText: { color: chalk.muted, fontSize: 11, fontStyle: 'italic' }, wordCloud: { flexDirection: 'row', flexWrap: 'wrap', gap: 1, borderTopWidth: 1, borderColor: '#586064', paddingTop: 8 }, wordChip: { position: 'relative', alignSelf: 'flex-start', flexShrink: 0, overflow: 'visible', borderRadius: 8, marginTop: 1, minWidth: 72, height: 50, justifyContent: 'center' }, wordChipContent: { marginLeft: 8, marginRight: 18, alignSelf: 'stretch', justifyContent: 'center' }, wordChipText: { color: chalk.ink, fontSize: 19, fontWeight: '800', fontStyle: 'italic' }, wordNoteImage: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }, wordCount: { position: 'absolute', right: 3, top: 2, minWidth: 12, textAlign: 'center', fontSize: 11 }, filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 12 }, filterChip: { borderColor: chalk.line, borderWidth: 1.5, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7 }, filterActive: { borderColor: chalk.yellow }, filterText: { color: chalk.muted, fontStyle: 'italic' }, filterTextActive: { color: chalk.yellow }, listPage: { paddingHorizontal: 20, paddingBottom: 28 }, wordProgressCard: { marginTop: 14, padding: 18, borderWidth: 1.5, borderColor: chalk.yellow, borderRadius: 20, backgroundColor: chalk.panel }, wordProgressSpanish: { color: chalk.yellow, fontSize: 26, fontWeight: '800', fontStyle: 'italic' }, wordProgressMeaning: { color: chalk.muted, fontSize: 15, fontStyle: 'italic', marginTop: 4 }, wordProgressMeta: { color: chalk.muted, marginTop: 17, fontSize: 13, fontStyle: 'italic' }, wordProgressLesson: { color: chalk.paper, marginTop: 8, fontSize: 16, fontWeight: '700' }, detailPage: { paddingHorizontal: 20, paddingBottom: 30 }, wordDetailCard: { padding: 20, borderWidth: 2, borderColor: chalk.yellow, borderRadius: 22, backgroundColor: chalk.panel }, wordTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, wordDetailSpanish: { color: chalk.yellow, fontSize: 32, fontWeight: '900', fontStyle: 'italic' }, wordNumber: { color: chalk.paper, fontSize: 32, fontWeight: '800' }, wordDetailMeaning: { color: chalk.muted, fontSize: 16, fontStyle: 'italic', marginTop: 4 }, wordSectionTitle: { color: chalk.muted, fontSize: 14, marginTop: 21, fontStyle: 'italic' }, locationRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, marginBottom: 8 }, locationIcon: { fontSize: 24, color: chalk.yellow }, locationTitle: { color: chalk.paper, fontSize: 19, fontWeight: '800', fontStyle: 'italic' }, statusRow: { minHeight: 43, borderBottomWidth: 1, borderColor: '#454c4e', flexDirection: 'row', alignItems: 'center', gap: 10 }, statusMark: { width: 26, fontSize: 21, textAlign: 'center' }, statusName: { flex: 1, color: chalk.paper, fontSize: 16, fontStyle: 'italic' }, statusMeta: { color: chalk.muted, fontSize: 13, fontStyle: 'italic' }, wordActions: { gap: 10, marginTop: 20 }, wordToken: { alignSelf: 'flex-start', borderRadius: 8, backgroundColor: '#f2df9e', paddingHorizontal: 15, paddingVertical: 10, marginBottom: 12 }, wordTokenText: { color: chalk.ink, fontSize: 20, fontWeight: '800', fontStyle: 'italic' }, wordFrequencyHint: { color: chalk.muted, fontSize: 16, fontStyle: 'italic', marginBottom: 16 }, exerciseCheckRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 63, borderBottomWidth: 1, borderStyle: 'dashed', borderColor: '#50585b' }, checkbox: { width: 30, height: 30, borderWidth: 2, borderRadius: 6, borderColor: chalk.muted, color: chalk.mint, textAlign: 'center', textAlignVertical: 'center', fontSize: 21 }, checkboxChecked: { borderColor: chalk.mint }, exerciseCheckCopy: { flex: 1 }, exerciseCheckTitle: { color: chalk.paper, fontSize: 18, fontStyle: 'italic', fontWeight: '700' }, exerciseCheckHint: { color: chalk.muted, fontSize: 13, fontStyle: 'italic' }, learnedStats: { flexDirection: 'row', gap: 10, marginBottom: 15 }, statBox: { flex: 1, color: chalk.paper, padding: 16, borderWidth: 1.5, borderColor: chalk.muted, borderRadius: 14, textAlign: 'center', fontSize: 15 }, frequencySave: { marginTop: 22, marginBottom: 12 },
+  moreEllipsis: { minWidth: 56, height: 50, justifyContent: 'center', alignItems: 'center' }, moreEllipsisText: { color: chalk.yellow, fontSize: 26, fontWeight: '800' },
   wordCloudRule: { position: 'absolute', top: 0, left: 0, right: 0, height: 1 },
   shaderOutline: { position: 'relative', borderWidth: 0 },
   wordCloudShader: { position: 'relative', borderTopWidth: 0 },
