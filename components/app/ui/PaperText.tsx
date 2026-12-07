@@ -17,6 +17,8 @@ export function PaperInkProvider({ children, color }: PropsWithChildren<{ color?
 }
 type SkiaFontWeight = 'normal' | 'bold' | '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900';
 
+const paperFontCache = new Map<string, ReturnType<typeof matchFont>>();
+
 const layoutStyleKeys = new Set([
   'alignSelf', 'aspectRatio', 'bottom', 'display', 'flex', 'flexBasis', 'flexGrow', 'flexShrink',
   'height', 'left', 'margin', 'marginBottom', 'marginEnd', 'marginHorizontal', 'marginLeft',
@@ -51,7 +53,14 @@ export function PaperText({ children, style, onTextLayout, onSkiaMeasure, font =
   const fontSize = (typeof textStyle?.fontSize === 'number' ? textStyle.fontSize : 16) + paperTextSizeIncrease;
   const fontWeight = resolveWeight(textStyle?.fontWeight, font);
   const fontFamily = fontManager ? font : resolveSystemFontFamily(Platform.OS);
-  const matchedFont = useMemo(() => matchFont({ fontFamily, fontSize, fontStyle: 'normal', fontWeight }, fontManager ?? undefined), [fontFamily, fontManager, fontSize, fontWeight]);
+  const matchedFont = useMemo(() => {
+    const key = `${fontFamily}:${fontSize}:${fontWeight}:${fontManager ? 'custom' : 'system'}`;
+    const cached = paperFontCache.get(key);
+    if (cached) return cached;
+    const next = matchFont({ fontFamily, fontSize, fontStyle: 'normal', fontWeight }, fontManager ?? undefined);
+    paperFontCache.set(key, next);
+    return next;
+  }, [fontFamily, fontManager, fontSize, fontWeight]);
   const nativeStyle = textStyle ? Object.fromEntries(Object.entries(textStyle).filter(([key]) => !layoutStyleKeys.has(key))) : undefined;
   const nativeLineHeight = Math.max(typeof textStyle?.lineHeight === 'number' ? textStyle.lineHeight : 0, fontSize * 1.2);
   const measuredTextStyle = [nativeStyle, { fontSize, lineHeight: nativeLineHeight }, styles.hiddenText];

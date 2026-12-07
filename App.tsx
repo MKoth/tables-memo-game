@@ -4,12 +4,12 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WordEntry } from './data/wordsData';
 import { ExerciseKey, exerciseComponents, defaultExerciseKeys } from './components/app/exercises/registry';
-import { ExerciseMenuScreen, FrequencyScopeScreen, LessonMenuScreen, LessonsScreen, SectionDetailsScreen } from './components/app/screens/LessonsScreen';
+import { FrequencyScopeScreen, LessonMenuScreen, LessonsScreen, SectionDetailsScreen } from './components/app/screens/LessonsScreen';
 import { SessionEndScreen, SessionEndVariant } from './components/app/screens/SessionEndScreen';
 import { ExercisePickerScreen } from './components/app/screens/ExercisePickerScreen';
 import { SessionEndPickerScreen } from './components/app/screens/SessionEndPickerScreen';
 import { WordDetailsScreen, WordFrequencyScreen, WordGroup, WordListScreen, WordsScreen } from './components/app/screens/WordsScreen';
-import { ExerciseId, Lesson, LessonState, exercises, lessons } from './components/app/model';
+import { ExerciseId, Lesson, LessonState, lessons } from './components/app/model';
 import { chalk } from './components/app/ui/theme';
 import { BlackboardBackground } from './components/app/ui/BlackboardBackground';
 import { ChalkOutline } from './components/app/ui/ChalkOutline';
@@ -19,13 +19,11 @@ import { HandDrawnStroke } from './components/app/ui/strokes/HandDrawnStroke';
 
 type Tab = 'Lessons' | 'Words' | 'Themes' | 'Settings';
 type FrequencyMode = 'more' | 'less';
-type ExerciseTarget = { lesson: Lesson; exerciseTitle: string };
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('Lessons');
   const [sectionState, setSectionState] = useState<LessonState | null>(null);
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
-  const [exerciseTarget, setExerciseTarget] = useState<ExerciseTarget | null>(null);
   const [frequencyScope, setFrequencyScope] = useState<{ lesson: Lesson; mode: FrequencyMode } | null>(null);
   const [selectedWord, setSelectedWord] = useState<{ word: WordEntry; group: WordGroup } | null>(null);
   const [wordListGroup, setWordListGroup] = useState<WordGroup | null>(null);
@@ -43,7 +41,6 @@ export default function App() {
     setActiveExercise(candidate);
   };
   const openLessonMenu = (lesson: Lesson) => setSelectedLesson(lesson);
-  const openExerciseMenu = (lesson: Lesson, exerciseTitle: string) => setExerciseTarget({ lesson, exerciseTitle });
   const lessonMenuMore = (mode: FrequencyMode) => {
     if (selectedLesson) setFrequencyScope({ lesson: selectedLesson, mode });
     setSelectedLesson(null);
@@ -73,15 +70,11 @@ export default function App() {
     setTab(next); setSectionState(null); setSelectedLesson(null); setSelectedWord(null); setWordListGroup(null);
   }}>
     {tab === 'Lessons' ? selectedLesson ? <LessonMenuScreen lesson={selectedLesson} frequency={frequencyChoices[selectedLesson.id] ?? 2} onBack={clearLessonDetail} onMoreOften={() => lessonMenuMore('more')} onLessOften={() => lessonMenuMore('less')} onLearned={onLearned} />
-      : exerciseTarget ? <ExerciseMenuScreen lesson={exerciseTarget.lesson} exerciseTitle={exerciseTarget.exerciseTitle} frequency={frequencyChoices[`${exerciseTarget.lesson.id}:${exerciseTarget.exerciseTitle}`] ?? 2} onBack={() => setExerciseTarget(null)} onStart={() => {
-        const exercise = exercises.find(item => item.title === exerciseTarget.exerciseTitle);
-        setExerciseTarget(null);
-        startExercise(exercise?.key);
-      }} onChoose={choice => {
-        setFrequencyChoices(current => ({ ...current, [`${exerciseTarget.lesson.id}:${exerciseTarget.exerciseTitle}`]: choice === 'sooner' ? 1 : choice === 'later' ? 3 : 99 }));
-        setExerciseTarget(null);
+      : sectionState ? <SectionDetailsScreen state={sectionState} lessonItems={displayLessons} frequencyChoices={frequencyChoices} onBack={() => setSectionState(null)} onLessonMenu={openLessonMenu} onExerciseFrequencyChoice={(lesson, exerciseTitle, value) => {
+        setFrequencyChoices(current => ({ ...current, [`${lesson.id}:${exerciseTitle}`]: value }));
+      }} onLessonBulkChoice={updates => {
+        setFrequencyChoices(current => ({ ...current, ...updates }));
       }} />
-      : sectionState ? <SectionDetailsScreen state={sectionState} lessonItems={displayLessons} frequencyChoices={frequencyChoices} onBack={() => setSectionState(null)} onLessonMenu={openLessonMenu} onExerciseMenu={openExerciseMenu} />
       : <LessonsScreen lessonItems={displayLessons} onSectionDetails={state => setSectionState(state)} onLessonMenu={openLessonMenu} onContinue={() => setExercisePicker(true)} />
       : tab === 'Words' ? selectedWord ? <WordDetailsScreen word={selectedWord.word} group={selectedWord.group} onBack={() => setSelectedWord(null)} onFrequency={mode => setWordFrequency({ word: selectedWord.word, mode })} onExercise={title => {
         const key: ExerciseId = title === 'Translate' ? 'translationChoice' : title === 'Bubble letters' ? 'wordTransformation' : title === 'Match' ? 'translationMatch' : 'table';

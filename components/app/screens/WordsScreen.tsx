@@ -102,7 +102,7 @@ export function WordDetailsScreen({ word, group, onBack, onFrequency, onExercise
         <ChalkText style={styles.wordDetailMeaning}>{word.english} · verb + phrase</ChalkText><ChalkText style={styles.wordSectionTitle}>WHERE IT LIVES</ChalkText>
         <View style={styles.locationRow}><Text style={styles.locationIcon}>☕</Text><ChalkText style={styles.locationTitle}>Prepositions</ChalkText></View>
         {linkedExercises.map((exercise, index) => <Pressable key={exercise} onPress={() => onExercise(exercise)} style={[styles.statusRow, styles.rowShader]}><Text style={[styles.statusMark, { color: index === 0 ? chalk.mint : chalk.yellow }]}>{index === 0 ? '✓' : '◐'}</Text><ChalkText style={styles.statusName}>{exercise}</ChalkText><ChalkText style={styles.statusMeta}>{index === 0 ? 'learned · 3×' : 'learning · 1×'}</ChalkText><ChalkFill color="#454c4e" style={styles.statusRule} /></Pressable>)}
-        <View style={styles.wordActions}><OutlineButton title="Show more" color={chalk.yellow} onPress={() => onFrequency('more')} /><OutlineButton title="Show less" color={chalk.coral} onPress={() => onFrequency('less')} /><OutlineButton title="✓ I know it" color={chalk.mint} onPress={() => onFrequency('learned')} /></View>
+        <View style={styles.wordActions}><OutlineButton title="Show more" color={chalk.yellow} onPress={() => onFrequency('more')} /><OutlineButton title="Show less" color={chalk.coral} onPress={() => onFrequency('less')} /><OutlineButton title="I know it" color={chalk.mint} icon="check" onPress={() => onFrequency('learned')} /></View>
       </View>
     </ScrollView>
   </>;
@@ -123,7 +123,7 @@ export function WordFrequencyScreen({ word, mode, onBack, onSave }: {
       {items.map((item, index) => <Pressable key={item} onPress={() => setSelected(value => value.includes(item) ? value.filter(entry => entry !== item) : [...value, item])} style={[styles.exerciseCheckRow, styles.rowShader]}>
         <View style={styles.checkboxWrap}><ChalkOutline color={selected.includes(item) ? chalk.mint : chalk.muted} radius={6} strokeWidth={2} /><Text style={[styles.checkbox, styles.checkboxText, selected.includes(item) && styles.checkboxChecked]}>{selected.includes(item) ? '✓' : ''}</Text></View><View style={styles.exerciseCheckCopy}><ChalkText style={styles.exerciseCheckTitle}>{item}</ChalkText>{index > 0 ? <ChalkText style={styles.exerciseCheckHint}>{selected.includes(item) ? 'swapped for another word' : 'only word here · stays'}</ChalkText> : null}</View><ChalkFill color="#50585b" style={styles.exerciseCheckRule} />
       </Pressable>)}
-      <View style={styles.frequencySave}><OutlineButton title={mode === 'more' ? 'Add more' : mode === 'less' ? 'Take it out' : '✓ Yes, I’ve learned it'} subtitle={mode === 'learned' ? 'moves to Learned' : undefined} onPress={() => onSave(selected)} color={mode === 'less' ? chalk.coral : mode === 'learned' ? chalk.mint : chalk.yellow} /></View>
+      <View style={styles.frequencySave}><OutlineButton title={mode === 'more' ? 'Add more' : mode === 'less' ? 'Take it out' : 'Yes, I’ve learned it'} subtitle={mode === 'learned' ? 'moves to Learned' : undefined} onPress={() => onSave(selected)} color={mode === 'less' ? chalk.coral : mode === 'learned' ? chalk.mint : chalk.yellow} icon={mode === 'learned' ? 'check' : undefined} /></View>
       {mode === 'learned' ? <OutlineButton title="Not yet" subtitle="keep practising" color={chalk.muted} onPress={onBack} /> : null}
     </PageFrame>
   </>;

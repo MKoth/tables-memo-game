@@ -3,6 +3,7 @@ import { Image, ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, Vi
 import { ChalkOutline } from './ChalkOutline';
 import { ChalkFill } from './ChalkFill';
 import { ChalkText } from './ChalkText';
+import { ChalkIcon, type ChalkIconName } from './ChalkIcon';
 import { HandDrawnStroke } from './strokes/HandDrawnStroke';
 import { chalk } from './theme';
 
@@ -30,11 +31,11 @@ export function ProgressBar({ value, color = chalk.yellow, opacity = 1 }: { valu
   return <View style={styles.progress}><ChalkOutline color="#928970" radius={5} strokeWidth={1} /><ChalkFill color={color} opacity={opacity} style={[styles.progressFill, { width: `${Math.min(100, Math.max(0, value))}%` }]} /></View>;
 }
 
-export function OutlineButton({ title, onPress, color = chalk.yellow, subtitle }: { title: string; onPress: () => void; color?: string; subtitle?: string }) {
+export function OutlineButton({ title, onPress, color = chalk.yellow, subtitle, icon }: { title: string; onPress: () => void; color?: string; subtitle?: string; icon?: ChalkIconName }) {
   const [pressed, setPressed] = useState(false);
   return <Pressable accessibilityRole="button" onPress={onPress} onPressIn={() => setPressed(true)} onPressOut={() => setPressed(false)} style={styles.outlineButton}>
     <ChalkOutline color={color} radius={20} strokeWidth={2} opacity={pressed ? 0.72 : 1} />
-    <ChalkText style={[styles.outlineTitle, { color }]}>{title}</ChalkText>{subtitle ? <ChalkText style={styles.outlineSubtitle}>{subtitle}</ChalkText> : null}
+    {icon ? <View style={styles.outlineTitleRow}><ChalkIcon name={icon} size={18} color={color} /><ChalkText style={[styles.outlineTitle, { color }]}>{title}</ChalkText></View> : <ChalkText style={[styles.outlineTitle, { color }]}>{title}</ChalkText>}{subtitle ? <ChalkText style={styles.outlineSubtitle}>{subtitle}</ChalkText> : null}
   </Pressable>;
 }
 
@@ -53,6 +54,6 @@ const styles = StyleSheet.create({
   rule: { width: 122, height: 4, backgroundColor: chalk.yellow, marginTop: 2, marginBottom: 8 }, subtitle: { color: chalk.muted, fontSize: 15, fontStyle: 'italic' },
   backHeading: { minHeight: 65, paddingHorizontal: 20, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }, backButton: { position: 'relative', width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }, backText: { color: chalk.paper, fontSize: 25 }, backTitle: { flex: 1 },
   paperNote: { overflow: 'visible', minHeight: 140, padding: 18 }, progress: { position: 'relative', height: 8, borderRadius: 5, overflow: 'hidden', marginTop: 8 }, progressFill: { height: '100%', borderRadius: 5 },
-  outlineButton: { position: 'relative', borderRadius: 20, minHeight: 60, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 9 }, outlineTitle: { fontSize: 18, fontWeight: '800', fontStyle: 'italic', textAlign: 'center' }, outlineSubtitle: { color: chalk.muted, fontSize: 13, marginTop: 4, textAlign: 'center' },
+  outlineButton: { position: 'relative', borderRadius: 20, minHeight: 60, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 9 }, outlineTitle: { fontSize: 18, fontWeight: '800', fontStyle: 'italic', textAlign: 'center' }, outlineTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, outlineSubtitle: { color: chalk.muted, fontSize: 13, marginTop: 4, textAlign: 'center' },
   checkRow: { position: 'relative', minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 14 }, checkRule: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 1 }, checkbox: { position: 'relative', width: 30, height: 30, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }, checkboxSelected: {}, checkmark: { color: chalk.mint, fontSize: 22, fontWeight: '800' }, checkCopy: { flex: 1 }, checkTitle: { color: chalk.paper, fontSize: 18, fontWeight: '700', fontStyle: 'italic' }, checkSubtitle: { color: chalk.muted, fontSize: 13, marginTop: 2, fontStyle: 'italic' },
 });

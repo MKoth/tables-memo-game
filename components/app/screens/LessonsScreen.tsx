@@ -1,8 +1,9 @@
-import { Fragment, useRef, useState, type PropsWithChildren, type RefObject } from 'react';
+import { Fragment, memo, useRef, useState, type PropsWithChildren, type RefObject } from 'react';
 import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { chalkCatAssets } from '../ui/assets';
 import { BackHeading, CheckRow, OutlineButton, PageFrame, PageHeading, ProgressBar } from '../ui/ChalkUI';
+import { BottomSheet } from '../ui/BottomSheet';
 import { ChalkOutline } from '../ui/ChalkOutline';
 import { PaperOutline } from '../ui/PaperOutline';
 import { ChalkIcon, type ChalkIconName } from '../ui/ChalkIcon';
@@ -77,7 +78,7 @@ function PartSticker({ source, pinSource, style, index, children }: PropsWithChi
   </Animated.View>;
 }
 
-function ExerciseDuePill({ label, seed }: { label: string; seed: string }) {
+const ExerciseDuePill = memo(function ExerciseDuePillInner({ label, seed }: { label: string; seed: string }) {
   const [inkColor] = useState(pickPaperInkColor);
 
   return <View style={styles.exerciseDuePill}>
@@ -85,11 +86,11 @@ function ExerciseDuePill({ label, seed }: { label: string; seed: string }) {
     <PaperText numberOfLines={1} inkColor={inkColor} style={styles.exerciseDue}>{label}</PaperText>
     <ChalkIcon name="chevronDown" size={13} color={inkColor} material="paperInk" />
   </View>;
-}
+});
 
-function ExerciseName({ title }: { title: string }) {
+const ExerciseName = memo(function ExerciseNameInner({ title }: { title: string }) {
   return <PaperText numberOfLines={1} style={styles.exerciseTitle}>{title}</PaperText>;
-}
+});
 
 export function LessonsScreen({ lessonItems, onSectionDetails, onLessonMenu, onContinue }: LessonsScreenProps) {
   const { height, width } = useWindowDimensions();
@@ -180,23 +181,89 @@ function InProgressShelf({ lessonItems, onLessonMenu, onSectionDetails, onContin
   </View>;
 }
 
-export function SectionDetailsScreen({ state, lessonItems, frequencyChoices, onBack, onLessonMenu, onExerciseMenu }: {
-  state: LessonState; lessonItems: Lesson[]; frequencyChoices: Record<string, number>; onBack: () => void; onLessonMenu: (lesson: Lesson) => void; onExerciseMenu: (lesson: Lesson, exerciseTitle: string) => void;
+type SheetTarget =
+  | { scope: 'exercise'; lesson: Lesson; exerciseTitle: string; exerciseId: string }
+  | { scope: 'lesson'; lesson: Lesson };
+
+export function SectionDetailsScreen({ state, lessonItems, frequencyChoices, onBack, onLessonMenu, onExerciseFrequencyChoice, onLessonBulkChoice }: {
+  state: LessonState; lessonItems: Lesson[]; frequencyChoices: Record<string, number>; onBack: () => void; onLessonMenu: (lesson: Lesson) => void;
+  onExerciseFrequencyChoice?: (lesson: Lesson, exerciseTitle: string, value: number) => void;
+  onLessonBulkChoice?: (updates: Record<string, number>) => void;
 }) {
   const { width: screenWidth } = useWindowDimensions();
   const names = { learned: 'Learned', progress: 'In progress', ahead: 'Lessons ahead' };
   const list = lessonItems.filter(lesson => lesson.state === state);
   const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null);
-  const [lessonColors] = useState(() => Object.fromEntries(lessonItems.map(lesson => [
-    lesson.id,
-    lessonChalkColors[Math.floor(Math.random() * lessonChalkColors.length)],
-  ])) as Record<string, string>);
+  const [lessonColorSets] = useState(() => Object.fromEntries(lessonItems.map(lesson => {
+    const main = lessonChalkColors[Math.floor(Math.random() * lessonChalkColors.length)];
+    const rest = lessonChalkColors.filter(color => color !== main);
+    const pill = rest[Math.floor(Math.random() * rest.length)];
+    const barPool = rest.filter(color => color !== pill);
+    return [lesson.id, { main, pill, bar: barPool[Math.floor(Math.random() * barPool.length)] }];
+  })) as Record<string, { main: string; pill: string; bar: string }>);
   const scrollRef = useRef<ScrollView | null>(null);
   const lessonTops = useRef<Record<string, number>>({});
-  const scrollLessonToTop = (lessonId: string) => {
-    const top = lessonTops.current[lessonId] ?? 0;
-    scrollRef.current?.scrollTo({ y: Math.max(0, top - 8), animated: true });
+  const pendingScrollRef = useRef<string | null>(null);
+  const [sheetTarget, setSheetTarget] = useState<SheetTarget | null>(null);
+  const getExerciseFrequencyKey = (lesson: Lesson, exerciseTitle: string) => `${lesson.id}:${exerciseTitle}`;
+  const getLessonExerciseTitles = (lesson: Lesson) => {
+    const titles: string[] = [];
+    lesson.parts.forEach((_, partIndex) => {
+      exercises.slice(partIndex ? 3 : 0, partIndex ? 6 : 3).forEach(exercise => {
+        if (!titles.includes(exercise.title)) titles.push(exercise.title);
+      });
+    });
+    return titles;
   };
+  const getExerciseDefaultSessions = (lesson: Lesson, exerciseTitle: string) => {
+    for (let partIndex = 0; partIndex < lesson.parts.length; partIndex += 1) {
+      const index = exercises.slice(partIndex ? 3 : 0, partIndex ? 6 : 3).findIndex(exercise => exercise.title === exerciseTitle);
+      if (index >= 0) return index + 1;
+    }
+    return 2;
+  };
+  const getSheetFrequencyKey = (target: SheetTarget) => target.scope === 'exercise' ? getExerciseFrequencyKey(target.lesson, target.exerciseTitle) : target.lesson.id;
+  const getLessonFrequencyLabel = (lesson: Lesson) => {
+    const saved = frequencyChoices[lesson.id];
+    if (saved === 1) return 'returns in 1 session';
+    if (saved === 3) return 'returns in 3 sessions';
+    return lesson.state === 'progress' ? 'returns in 2 sessions' : 'returns next session';
+  };
+  const getExerciseFrequencyLabel = (lesson: Lesson, exerciseTitle: string, fallbackIndex: number) => {
+    const saved = frequencyChoices[getExerciseFrequencyKey(lesson, exerciseTitle)];
+    if (saved === 1) return 'next session';
+    if (saved === 2) return 'in 2 sessions';
+    if (saved === 3) return 'in 3 sessions';
+    if (saved === 99) return 'archived';
+    return `in ${fallbackIndex + 1} sessions`;
+  };
+  const closeSheet = () => setSheetTarget(null);
+  const chooseFrequency = (value: number) => {
+    if (!sheetTarget) return;
+    if (sheetTarget.scope === 'exercise') {
+      if (onExerciseFrequencyChoice) onExerciseFrequencyChoice(sheetTarget.lesson, sheetTarget.exerciseTitle, value);
+    } else if (onLessonBulkChoice) {
+      const updates: Record<string, number> = {};
+      if (value === 99) {
+        getLessonExerciseTitles(sheetTarget.lesson).forEach(title => {
+          updates[getExerciseFrequencyKey(sheetTarget.lesson, title)] = 99;
+        });
+      } else {
+        const delta = value === 1 ? -1 : 1;
+        getLessonExerciseTitles(sheetTarget.lesson).forEach(title => {
+          const key = getExerciseFrequencyKey(sheetTarget.lesson, title);
+          const current = frequencyChoices[key] ?? getExerciseDefaultSessions(sheetTarget.lesson, title);
+          if (current === 99) return;
+          updates[key] = Math.min(3, Math.max(1, current + delta));
+        });
+        const lessonCurrent = frequencyChoices[sheetTarget.lesson.id] ?? (sheetTarget.lesson.state === 'progress' ? 2 : 1);
+        updates[sheetTarget.lesson.id] = Math.min(3, Math.max(1, lessonCurrent + delta));
+      }
+      onLessonBulkChoice(updates);
+    }
+    closeSheet();
+  };
+  const sheetFrequency = sheetTarget ? frequencyChoices[getSheetFrequencyKey(sheetTarget)] : undefined;
   return <>
     <BackHeading title={names[state]} count={`${list.length} lessons`} onBack={onBack} />
     <PageFrame scrollRef={scrollRef as RefObject<ScrollView>}>
@@ -204,45 +271,78 @@ export function SectionDetailsScreen({ state, lessonItems, frequencyChoices, onB
         const expanded = expandedLessonId === lesson.id;
         const lessonIndex = list.findIndex(item => item.id === lesson.id);
         const lessonSticker = lessonStickerGroups[state][lessonIndex % lessonStickerGroups[state].length];
-        const chalkColor = lessonColors[lesson.id];
+        const chalkColor = lessonColorSets[lesson.id].main;
         const outlineColor = washChalkColor(chalkColor, 0.4);
         return <Animated.View key={lesson.id} layout={LinearTransition} style={styles.detailLesson} onLayout={event => {
-          lessonTops.current[lesson.id] = event.nativeEvent.layout.y;
+          const top = event.nativeEvent.layout.y;
+          lessonTops.current[lesson.id] = top;
+          if (pendingScrollRef.current === lesson.id) {
+            pendingScrollRef.current = null;
+            scrollRef.current?.scrollTo({ y: Math.max(0, top - 8), animated: true });
+          }
         }}>
         <View style={styles.lessonItem}>
         <ChalkOutline color={outlineColor} radius={18} strokeWidth={3} seed={`lesson-item-${lesson.id}`} />
         <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => {
           const next = expandedLessonId === lesson.id ? null : lesson.id;
+          if (next) pendingScrollRef.current = next;
           setExpandedLessonId(next);
-          if (next) scrollLessonToTop(lesson.id);
-        }} style={styles.lessonSummary}>
+        }} style={({ pressed }) => [styles.lessonSummary, pressed && styles.pressed]}>
           <Image source={lessonSticker} resizeMode="contain" style={styles.detailLessonSticker} />
-          <View style={styles.lessonSummaryCopy}><ChalkText style={styles.lessonSummaryTitle}>{lesson.title}</ChalkText><ChalkText style={styles.detailMeta}>{lesson.parts.length} parts · {lesson.parts.length * 4} exercises</ChalkText><ChalkText style={styles.detailMeta}>{lesson.percent} / 100 words</ChalkText><View style={styles.frequencyRow}><View style={styles.frequencyUnderline}><ChalkText style={styles.frequencyText}>returns in {frequencyChoices[lesson.id] === 1 ? '1 session' : frequencyChoices[lesson.id] === 3 ? '3 sessions' : lesson.state === 'progress' ? '2 sessions' : 'next session'}</ChalkText></View></View></View>
+          <View style={styles.lessonSummaryCopy}><ChalkText style={styles.lessonSummaryTitle}>{lesson.title}</ChalkText><ChalkText style={styles.detailMeta}>{lesson.parts.length} parts · {lesson.parts.length * 4} exercises</ChalkText><ChalkText style={styles.detailMeta}>{lesson.percent} / 100 words</ChalkText><Pressable accessibilityRole="button" accessibilityLabel={`Change frequency for ${lesson.title}`} onPress={() => setSheetTarget({ scope: 'lesson', lesson })} style={({ pressed }) => [styles.frequencyPill, pressed && styles.pressed]}>
+            <ChalkOutline color={lessonColorSets[lesson.id].pill} radius={14} strokeWidth={2} seed={`lesson-frequency-${lesson.id}`} />
+            <ChalkText style={[styles.frequencyText, { color: lessonColorSets[lesson.id].pill }]}>{getLessonFrequencyLabel(lesson)}</ChalkText>
+            <ChalkIcon name="chevronDown" size={13} color={lessonColorSets[lesson.id].pill} />
+          </Pressable></View>
           <View style={[styles.lessonChevron, expanded && styles.chevronExpanded]}><ChalkIcon name="chevronDown" size={22} color={chalk.muted} /></View>
         </Pressable>
-        <ProgressBar value={lesson.percent} color={washChalkColor(chalkColor, 0.2)} />
+        <ProgressBar value={lesson.percent} color={washChalkColor(lessonColorSets[lesson.id].bar, 0.2)} />
         </View>
       {expanded ? lesson.parts.map((part, partIndex) => {
         const partExercises = exercises.slice(partIndex ? 3 : 0, partIndex ? 6 : 3);
         return <PartSticker key={part} index={partIndex} source={chalkCatAssets.paperStickers[(lessonIndex + partIndex) % chalkCatAssets.paperStickers.length]} pinSource={chalkCatAssets.pins[(lessonIndex + partIndex) % chalkCatAssets.pins.length]} style={[styles.partNote, { maxWidth: screenWidth - 40 }, getPartStickerLayout(lesson.id, part)]}>
           <View style={styles.partContent}>
-            <Pressable onPress={() => onLessonMenu(lesson)}>
+            <Pressable onPress={() => onLessonMenu(lesson)} style={({ pressed }) => pressed && styles.pressed}>
               <PaperText numberOfLines={2} style={styles.partTitle}>{part}</PaperText>
               <PaperText numberOfLines={1} style={styles.partMeta}>6 exercises · 30 / 200 words</PaperText>
             </Pressable>
-            {partExercises.map((exercise, index) => <Pressable key={exercise.id} onPress={() => onExerciseMenu(lesson, exercise.title)} style={styles.exerciseRow}>
+            {partExercises.map((exercise, index) => <View key={exercise.id} style={styles.exerciseRow}>
               <View style={styles.exerciseCopy}>
                 <PaperText numberOfLines={1} style={styles.exerciseIndex}>{index + 1}.</PaperText>
                 <ExerciseName title={exercise.title} />
               </View>
-              <ExerciseDuePill label={`in ${index + 1} sessions`} seed={`exercise-due-${exercise.id}`} />
-            </Pressable>)}
+              <Pressable accessibilityRole="button" accessibilityLabel={`Change frequency for ${exercise.title}`} onPress={() => setSheetTarget({ scope: 'exercise', lesson, exerciseTitle: exercise.title, exerciseId: exercise.id })} style={({ pressed }) => pressed && styles.pressed}>
+                <ExerciseDuePill label={getExerciseFrequencyLabel(lesson, exercise.title, index)} seed={`exercise-due-${exercise.id}`} />
+              </Pressable>
+            </View>)}
           </View>
         </PartSticker>;
       }) : null}
       </Animated.View>;
       })}
     </PageFrame>
+    <BottomSheet visible={sheetTarget != null} onClose={closeSheet}>
+      {sheetTarget ? <>
+        <ChalkText numberOfLines={1} style={styles.sheetTitle}>{sheetTarget.scope === 'exercise' ? sheetTarget.exerciseTitle : sheetTarget.lesson.title}</ChalkText>
+        <ChalkText numberOfLines={1} style={styles.sheetSubtitle}>{sheetTarget.scope === 'exercise' ? sheetTarget.lesson.title : 'Whole lesson'}</ChalkText>
+        {[
+          { value: 1, title: 'Make it sooner', subtitle: sheetTarget.scope === 'exercise' ? 'next session' : '-1 session to each exercise', color: chalk.blue },
+          { value: 3, title: 'Push it to later', subtitle: sheetTarget.scope === 'exercise' ? 'in 3 sessions' : '+1 session for each exercise', color: chalk.coral },
+          { value: 99, title: 'I know this', subtitle: sheetTarget.scope === 'exercise' ? 'archive this exercise' : 'archive each exercise', color: chalk.mint },
+        ].map(option => {
+          const selected = sheetFrequency === option.value;
+          return <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => chooseFrequency(option.value)} style={({ pressed }) => [styles.sheetOption, pressed && styles.pressed]}>
+            <ChalkOutline color={option.color} radius={14} strokeWidth={2} seed={`sheet-option-${option.value}`} />
+            <View style={styles.sheetOptionTitleRow}>
+              {option.value === 99 ? <ChalkIcon name="check" size={15} color={option.color} /> : null}
+              <ChalkText style={[styles.sheetOptionTitle, { color: option.color }]}>{option.title}</ChalkText>
+              {selected ? <ChalkIcon name="check" size={15} color={option.color} /> : null}
+            </View>
+            <ChalkText style={[styles.sheetOptionSubtitle, { color: option.color }]}>{option.subtitle}</ChalkText>
+          </Pressable>;
+        })}
+      </> : null}
+    </BottomSheet>
   </>;
 }
 
@@ -256,7 +356,7 @@ export function LessonMenuScreen({ lesson, frequency, onBack, onMoreOften, onLes
       <View style={styles.menuActions}>
         <OutlineButton title="Show more often" subtitle="all exercises" color={chalk.blue} onPress={onMoreOften} />
         <OutlineButton title="Show less often" subtitle="all exercises" color={chalk.coral} onPress={onLessOften} />
-        <OutlineButton title="✓ I learned this" subtitle="whole lesson" color={chalk.mint} onPress={onLearned} />
+        <OutlineButton title="I learned this" subtitle="whole lesson" color={chalk.mint} icon="check" onPress={onLearned} />
       </View>
     </PageFrame>
   </>;
@@ -273,7 +373,7 @@ export function ExerciseMenuScreen({ lesson, exerciseTitle, frequency, onBack, o
         <OutlineButton title="Start this exercise" subtitle={lesson.title} onPress={onStart} />
         <OutlineButton title="Make it sooner" subtitle="in 1 session" color={chalk.blue} onPress={() => onChoose('sooner')} />
         <OutlineButton title="Move it later" subtitle="in 3 sessions" color={chalk.coral} onPress={() => onChoose('later')} />
-        <OutlineButton title="✓ I know this" subtitle="archive this exercise" color={chalk.mint} onPress={() => onChoose('archive')} />
+        <OutlineButton title="I know this" subtitle="archive this exercise" color={chalk.mint} icon="check" onPress={() => onChoose('archive')} />
       </View>
     </PageFrame>
   </>;
@@ -302,10 +402,19 @@ const styles = StyleSheet.create({
    inProgressContent: { flex: 1, justifyContent: 'space-between' },
     lessonShelf: { height: 142 }, lessonShelfCompact: { height: 120 }, lessonCards: { height: '100%', position: 'relative' }, lessonSticker: { position: 'absolute', top: 0, alignItems: 'center', justifyContent: 'center', overflow: 'visible' }, lessonPinsLayer: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 100, overflow: 'visible' }, lessonPin: { position: 'absolute', zIndex: 100 }, lessonPaperBackground: { position: 'absolute' }, lessonPaperShadow: { position: 'absolute', opacity: 0.2 }, lessonStickerTitle: { position: 'absolute', left: 2, right: 2, bottom: 3, color: chalk.ink, fontSize: 10, lineHeight: 11, fontWeight: '800', textAlign: 'center' },
     pocketStickers: { position: 'relative', overflow: 'visible' }, pocketSticker: { position: 'absolute', overflow: 'visible' }, continueButton: { position: 'relative', alignSelf: 'center', borderRadius: 48, minWidth: 230, paddingHorizontal: 26, paddingVertical: 9, alignItems: 'center', marginTop: 6 }, continueButtonCompact: { minHeight: 48, paddingVertical: 5 }, continueText: { color: chalk.paper, fontSize: 23, fontWeight: '800', fontStyle: 'italic' },
-    detailLesson: { marginBottom: 19 }, lessonItem: { position: 'relative', padding: 14, borderRadius: 18 }, lessonSummary: { position: 'relative', flexDirection: 'row', alignItems: 'center', gap: 12 }, detailLessonSticker: { width: 64, height: 64 }, lessonIconTile: { width: 56, height: 56, borderRadius: 12, borderWidth: 4, borderColor: chalk.paper, alignItems: 'center', justifyContent: 'center' }, lessonIconText: { color: chalk.ink, fontSize: 26 }, lessonSummaryCopy: { flex: 1 }, lessonSummaryTitle: { color: chalk.paper, fontSize: 20, fontWeight: '800', fontStyle: 'italic' }, detailMeta: { color: chalk.muted, fontSize: 13, marginTop: 3, fontStyle: 'italic' }, frequencyRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 5, alignSelf: 'flex-start' }, frequencyText: { color: chalk.yellow, fontSize: 14, fontWeight: '700', fontStyle: 'italic' }, frequencyUnderline: { borderBottomWidth: 1, borderStyle: 'dashed', borderColor: chalk.yellow, paddingBottom: 2 }, lessonChevron: { marginRight: 8 }, chevronExpanded: { transform: [{ rotate: '180deg' }] }, partNote: { position: 'relative', overflow: 'visible', alignSelf: 'center', alignItems: 'stretch', marginTop: -5 }, partPaper: { position: 'relative', overflow: 'visible', justifyContent: 'center', paddingVertical: 18, shadowColor: '#000000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 4, elevation: 4 }, pinOverlay: { position: 'absolute', zIndex: 2 }, partPinShadow: { position: 'absolute', opacity: 0.35, left: -2, top: 1 }, partContent: { alignSelf: 'stretch', alignItems: 'stretch', minWidth: 0, maxWidth: '100%', paddingHorizontal: 20 }, partTitle: { color: chalk.ink, fontSize: 16, lineHeight: 19, fontWeight: '800', fontStyle: 'italic', textAlign: 'center' }, partMeta: { color: '#655b48', fontSize: 11, marginTop: 2, marginBottom: 6, textAlign: 'center' }, exerciseRow: { minHeight: 38, flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', gap: 8 }, exerciseCopy: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 3, overflow: 'hidden' }, exerciseIndex: { color: '#655b48', fontSize: 11, fontWeight: '700' }, exerciseTitle: { flexShrink: 1, minWidth: 0, color: chalk.ink, fontSize: 12, fontStyle: 'italic', fontWeight: '700' }, exerciseDuePill: { position: 'relative', flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0, marginLeft: 'auto', paddingHorizontal: 12, paddingVertical: 7 }, exerciseDue: { color: '#655b48', fontSize: 11, fontStyle: 'italic', textAlign: 'right' },
+    detailLesson: { marginBottom: 19 }, lessonItem: { position: 'relative', padding: 14, borderRadius: 18 }, lessonSummary: { position: 'relative', flexDirection: 'row', alignItems: 'center', gap: 12 }, detailLessonSticker: { width: 64, height: 64 }, lessonIconTile: { width: 56, height: 56, borderRadius: 12, borderWidth: 4, borderColor: chalk.paper, alignItems: 'center', justifyContent: 'center' }, lessonIconText: { color: chalk.ink, fontSize: 26 }, lessonSummaryCopy: { flex: 1 }, lessonSummaryTitle: { color: chalk.paper, fontSize: 20, fontWeight: '800', fontStyle: 'italic' }, detailMeta: { color: chalk.muted, fontSize: 13, marginTop: 3, fontStyle: 'italic' }, frequencyPill: { position: 'relative', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 5, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6 }, frequencyText: { color: chalk.yellow, fontSize: 14, fontWeight: '700', fontStyle: 'italic' }, lessonChevron: { marginRight: 8 }, chevronExpanded: { transform: [{ rotate: '180deg' }] }, partNote: { position: 'relative', overflow: 'visible', alignSelf: 'center', alignItems: 'stretch', marginTop: -5 }, partPaper: { position: 'relative', overflow: 'visible', justifyContent: 'center', paddingVertical: 18, shadowColor: '#000000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 4, elevation: 4 }, pinOverlay: { position: 'absolute', zIndex: 2 }, partPinShadow: { position: 'absolute', opacity: 0.35, left: -2, top: 1 }, partContent: { alignSelf: 'stretch', alignItems: 'stretch', minWidth: 0, maxWidth: '100%', paddingHorizontal: 20 }, partTitle: { color: chalk.ink, fontSize: 16, lineHeight: 19, fontWeight: '800', fontStyle: 'italic', textAlign: 'center' }, partMeta: { color: '#655b48', fontSize: 11, marginTop: 2, marginBottom: 6, textAlign: 'center' }, exerciseRow: { minHeight: 38, flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', gap: 8 }, exerciseCopy: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 3, overflow: 'hidden' }, exerciseIndex: { color: '#655b48', fontSize: 11, fontWeight: '700' }, exerciseTitle: { flexShrink: 1, minWidth: 0, color: chalk.ink, fontSize: 12, fontStyle: 'italic', fontWeight: '700' }, exerciseDuePill: { position: 'relative', flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0, marginLeft: 'auto', paddingHorizontal: 12, paddingVertical: 7 }, exerciseDue: { color: '#655b48', fontSize: 11, fontStyle: 'italic', textAlign: 'right' },
    lessonMenuCard: { position: 'relative', alignItems: 'center', padding: 20, backgroundColor: chalk.panel, borderWidth: 0, borderRadius: 18, marginBottom: 20 }, menuActions: { gap: 12 }, exerciseMenuCard: { position: 'relative', minHeight: 100, padding: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 0, borderRadius: 18, marginBottom: 20 }, exerciseMenuTitle: { color: chalk.paper, fontSize: 25, fontWeight: '800', fontStyle: 'italic' }, wordToken: { alignSelf: 'flex-start', borderRadius: 8, backgroundColor: '#f2df9e', paddingHorizontal: 15, paddingVertical: 12, marginBottom: 14 }, wordTokenText: { color: chalk.ink, fontSize: 20, fontWeight: '800', fontStyle: 'italic' }, scopeDescription: { color: chalk.muted, fontSize: 16, fontStyle: 'italic', marginBottom: 12 }, scopeSectionTitle: { color: chalk.yellow, fontSize: 19, fontWeight: '800', fontStyle: 'italic', marginTop: 20 }, scopeSave: { marginTop: 22, marginBottom: 15 },
   sectionHeadingWide: { marginLeft: -14, gap: 4 },
   sectionIconLarge: { width: 34, alignItems: 'center', justifyContent: 'center' },
   sectionTitleLarge: { fontSize: 19 },
   detailsContent: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  pressed: { opacity: 0.6 },
+  sheetTitle: { color: chalk.yellow, fontSize: 22, fontWeight: '800', fontStyle: 'italic', textAlign: 'center' },
+  sheetOptionTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  sheetSubtitle: { color: chalk.yellow, fontSize: 13, marginTop: 2, marginBottom: 10, textAlign: 'center' },
+  sheetStart: { position: 'relative', borderRadius: 14, alignItems: 'center', paddingVertical: 12, marginBottom: 8 },
+  sheetStartText: { color: chalk.yellow, fontSize: 17, fontWeight: '800', fontStyle: 'italic' },
+  sheetOption: { position: 'relative', borderRadius: 14, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, marginTop: 8 },
+  sheetOptionTitle: { fontSize: 16, fontWeight: '800', fontStyle: 'italic', textAlign: 'center' },
+  sheetOptionSubtitle: { fontSize: 12, marginTop: 1, textAlign: 'center' },
 });
