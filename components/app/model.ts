@@ -20,8 +20,17 @@ export const lessons: Lesson[] = [
   { id: 'animals', title: 'Animals', icon: '♧', tint: '#d9e8c9', state: 'progress', percent: 21, parts: ['Common animals'] },
   { id: 'questions', title: 'Questions', icon: '?', tint: '#d8e2f2', state: 'progress', percent: 15, parts: ['Asking questions'] },
   { id: 'greetings', title: 'Greetings', icon: '✿', tint: '#f2e7cb', state: 'learned', percent: 100, parts: ['First conversations'] },
+  { id: 'colors', title: 'Colors', icon: '❀', tint: '#f2d7e0', state: 'learned', percent: 100, parts: ['Basic colors'] },
+  { id: 'family', title: 'Family', icon: '☺', tint: '#e5d9f2', state: 'learned', percent: 100, parts: ['Family members'] },
+  { id: 'days', title: 'Days & Months', icon: '◍', tint: '#d7e8f5', state: 'learned', percent: 100, parts: ['Days of the week', 'Months'] },
+  { id: 'phrases', title: 'Common Phrases', icon: '✎', tint: '#e9e2cf', state: 'learned', percent: 100, parts: ['Everyday phrases'] },
+  { id: 'adjectives', title: 'Adjectives', icon: '⬣', tint: '#f5dcc9', state: 'progress', percent: 63, parts: ['Describing things', 'Comparisons'] },
   { id: 'travel', title: 'Travel', icon: '✈', tint: '#d4e5e9', state: 'ahead', percent: 8, parts: ['Getting around', 'At the hotel'] },
   { id: 'food', title: 'Food & Café', icon: '☕', tint: '#f3d9bd', state: 'ahead', percent: 0, parts: ['Ordering', 'Food words'] },
+  { id: 'shopping', title: 'Shopping', icon: '◈', tint: '#dfe9d4', state: 'ahead', percent: 0, parts: ['At the store', 'Prices'] },
+  { id: 'health', title: 'Health', icon: '✚', tint: '#f3d3d3', state: 'ahead', percent: 0, parts: ['Body parts', 'At the doctor'] },
+  { id: 'work', title: 'Work', icon: '⬔', tint: '#d9e2ee', state: 'ahead', percent: 5, parts: ['Jobs', 'Office life'] },
+  { id: 'past', title: 'Past Tense', icon: '↩', tint: '#e8dcc8', state: 'ahead', percent: 12, parts: ['Preterite', 'Imperfect'] },
 ];
 
 export const exercises = [

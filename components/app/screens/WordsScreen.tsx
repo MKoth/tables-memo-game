@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Image, type LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { allWordLists, WordEntry } from '../../../data/wordsData';
 import { chalkCatAssets } from '../ui/assets';
 import { BackHeading, OutlineButton, PageFrame, PageHeading } from '../ui/ChalkUI';
@@ -9,38 +9,58 @@ import { ChalkIcon, type ChalkIconName } from '../ui/ChalkIcon';
 import { ChalkText } from '../ui/ChalkText';
 import { PaperText } from '../ui/PaperText';
 import { paperFonts, paperInkColors } from '../ui/paperTheme';
+import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import { exercises, lessons, type Lesson, type LessonState } from '../model';
+import { lessonStickerGroups } from './LessonsScreen';
 import { HandDrawnStroke } from '../ui/strokes/HandDrawnStroke';
 import { chalk } from '../ui/theme';
 
 export type WordGroup = 'learned' | 'progress' | 'ahead';
 
-const words = allWordLists.flatMap(list => list.words);
+const baseWords = allWordLists.flatMap(list => list.words);
+
+const dummyWords: WordEntry[] = Array.from({ length: 120 }, (_, index) => {
+  const number = index + 1;
+  const slot = index % 4;
+  if (slot === 0) {
+    const endings = ['ar', 'er', 'ir'] as const;
+    const ending = endings[Math.floor(index / 4) % endings.length];
+    const stem = ['cant', 'beb', 'viv'][Math.floor(index / 4) % 3];
+    return { spanish: `${stem}${number}${ending}`, english: `dummy verb ${number}` };
+  }
+  if (slot === 1) return { spanish: `luz${number % 10}`, english: `dummy short ${number}` };
+  if (slot === 2) return { spanish: `conmar${number}`, english: `dummy prep ${number}` };
+  return { spanish: `palabra${number}`, english: `dummy word ${number}` };
+});
+
 const wordGroups: { key: WordGroup; title: string; count: string; color: string; icon: ChalkIconName }[] = [
   { key: 'learned', title: 'Words learned', count: '1,240', color: '#cce4dd', icon: 'check' },
   { key: 'progress', title: 'Words in progress', count: '86', color: '#f4df9e', icon: 'play' },
   { key: 'ahead', title: 'Words ahead', count: '1,674', color: 'transparent', icon: 'clock' },
 ];
 
-export function WordsScreen({ onWord, onGroup }: { onWord: (word: WordEntry, group: WordGroup) => void; onGroup: (group: WordGroup) => void }) {
+export function WordsScreen({ onGroup }: { onGroup: (group: WordGroup, word?: WordEntry) => void }) {
   const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
   const [headingHeight, setHeadingHeight] = useState(0);
   const [sectionHeadingHeight, setSectionHeadingHeight] = useState(0);
+  const [showHint, setShowHint] = useState(false);
   const reservedHeight = headingHeight + sectionHeadingHeight * wordGroups.length + 92;
   const cloudHeight = Math.max(0, pageSize.height - reservedHeight);
-  const baseRows = Math.max(1, Math.floor(cloudHeight / (wordGroups.length * 51)));
-  const extraRows = Math.min(wordGroups.length - 1, Math.floor(Math.max(0, cloudHeight - baseRows * wordGroups.length * 51) / 51));
+  const baseRows = Math.max(1, Math.floor(cloudHeight / (wordGroups.length * 58)));
+  const extraRows = Math.min(wordGroups.length - 1, Math.floor(Math.max(0, cloudHeight - baseRows * wordGroups.length * 58) / 58));
   const cloudWidth = Math.max(0, pageSize.width - 40);
   return <View style={styles.page} onLayout={event => {
     const { width, height } = event.nativeEvent.layout;
     setPageSize(current => current.width === width && current.height === height ? current : { width, height });
   }}>
-    <View onLayout={event => setHeadingHeight(event.nativeEvent.layout.height)}><PageHeading title="Words" subtitle="Small number = how many times shown" compact /></View>
+    <View style={styles.headingWrap}><View onLayout={event => setHeadingHeight(event.nativeEvent.layout.height)} style={styles.headingRow}><View style={styles.headingTitleWrap}><PageHeading title="Words" compact /></View><Pressable accessibilityRole="button" accessibilityLabel="What do the small numbers mean?" onPress={() => setShowHint(current => !current)} style={({ pressed }) => [styles.infoButton, pressed && styles.pressed]}><ChalkIcon name="info" size={22} color={chalk.muted} /></Pressable></View></View>
+    {showHint ? <><Pressable accessibilityRole="button" accessibilityLabel="Dismiss hint" onPress={() => setShowHint(false)} style={[styles.hintDismiss, { top: headingHeight + 8 }]} /><Pressable onPress={() => setShowHint(false)} style={({ pressed }) => [styles.shaderCard, styles.hintBubble, { top: headingHeight + 12 }, pressed && styles.pressed]}><ChalkOutline color={chalk.line} radius={14} strokeWidth={1.5} /><ChalkText style={styles.hintText}>Small number = how many times shown</ChalkText></Pressable></> : null}
     {wordGroups.map((group, groupIndex) => <View key={group.key} style={styles.group}>
       <View onLayout={event => {
         const height = event.nativeEvent.layout.height;
         setSectionHeadingHeight(current => current === height ? current : height);
-      }} style={styles.groupHeading}><View style={styles.groupIcon}><ChalkIcon name={group.icon} size={34} color={groupIndex === 0 ? chalk.mint : groupIndex === 1 ? chalk.yellow : chalk.muted} /></View><ChalkText numberOfLines={1} style={styles.groupTitle}>{group.count} {group.title.toLowerCase().replace('words ', 'words ')}</ChalkText><Pressable onPress={() => onGroup(group.key)} style={[styles.detailsPill, styles.detailsPillLarge, styles.shaderOutline]}><ChalkOutline color={chalk.line} radius={18} strokeWidth={2} /><View style={styles.detailsContent}><ChalkText style={styles.detailsTextLarge}>More details</ChalkText><ChalkIcon name="info" size={16} color={chalk.muted} /></View></Pressable></View>
-      <View style={[styles.wordCloud, styles.wordCloudShader]}><HandDrawnStroke color="#586064" strokeWidth={1} shape="line" styleType="chalkClean" style={styles.wordCloudRule} seed="word-cloud-separator" />{overviewWordsForGroup(group.key).slice(0, getVisibleWordCount(overviewWordsForGroup(group.key), cloudWidth, baseRows + (groupIndex >= wordGroups.length - extraRows ? 1 : 0))).map((word, index) => <WordChip key={`${word.spanish}-${index}`} word={word} count={(index * 7 + 4) % 20 + 1} onPress={() => onWord(word, group.key)} />)}<Pressable onPress={() => onGroup(group.key)} style={styles.moreEllipsis}><ChalkText style={styles.moreEllipsisText}>…</ChalkText></Pressable></View>
+      }} style={styles.groupHeading}><View style={styles.groupIcon}><ChalkIcon name={group.icon} size={34} color={groupIndex === 0 ? chalk.mint : groupIndex === 1 ? chalk.yellow : chalk.muted} /></View><ChalkText numberOfLines={1} style={styles.groupTitle}>{group.count} {group.title.toLowerCase().replace('words ', 'words ')}</ChalkText></View>
+      <View style={[styles.wordCloud, styles.wordCloudShader]}><HandDrawnStroke color="#586064" strokeWidth={1} shape="line" styleType="chalkClean" style={styles.wordCloudRule} seed="word-cloud-separator" />{overviewWordsForGroup(group.key).slice(0, getVisibleWordCount(overviewWordsForGroup(group.key), cloudWidth, baseRows + (groupIndex >= wordGroups.length - extraRows ? 1 : 0))).map((word, index) => <WordChip key={`${word.spanish}-${index}`} word={word} count={(index * 7 + 4) % 20 + 1} onPress={() => onGroup(group.key, word)} />)}<Pressable onPress={() => onGroup(group.key)} style={({ pressed }) => [styles.moreEllipsis, styles.shaderOutline, pressed && styles.pressed]}><ChalkOutline color={chalk.yellow} radius={16} strokeWidth={2} styleType="chalkSketch" seed={`more-${group.key}`} /><ChalkText style={styles.moreEllipsisText}>…</ChalkText></Pressable></View>
     </View>)}
   </View>;
 }
@@ -51,7 +71,7 @@ function getVisibleWordCount(groupWords: WordEntry[], availableWidth: number, ma
     let usedWidth = 0;
     const isLastRow = row === maxRows - 1;
     while (wordIndex < groupWords.length) {
-      const gap = usedWidth > 0 ? 1 : 0;
+      const gap = usedWidth > 0 ? 8 : 0;
       const wordWidth = getWordChipWidth(groupWords[wordIndex].spanish);
       const ellipsisWidth = isLastRow ? 56 : 0;
       if (usedWidth + gap + wordWidth + ellipsisWidth > availableWidth) break;
@@ -68,8 +88,10 @@ function getWordChipWidth(word: string) {
   return Math.max(72, textWidth + 34);
 }
 
-export function WordListScreen({ group, onBack, onWord }: { group: WordGroup; onBack: () => void; onWord: (word: WordEntry) => void }) {
+export function WordListScreen({ group, onBack, initialSelectedKey = null, onFrequency }: { group: WordGroup; onBack: () => void; initialSelectedKey?: string | null; onFrequency: (word: WordEntry, mode: 'more' | 'less' | 'learned') => void }) {
   const [filter, setFilter] = useState('All');
+  const [selectedKey, setSelectedKey] = useState<string | null>(initialSelectedKey);
+  const [statusFilter, setStatusFilter] = useState<'learned' | 'progress' | 'future'>('progress');
   const filters = ['All', 'Verbs', 'Prepositions', 'Weak'];
   const list = wordsForGroup(group);
   const visibleWords = filter === 'All' ? list : list.filter(word => {
@@ -77,15 +99,90 @@ export function WordListScreen({ group, onBack, onWord }: { group: WordGroup; on
     if (filter === 'Prepositions') return ['con', 'sin', 'en', 'a', 'de'].some(part => word.spanish.includes(part));
     return word.spanish.length <= 5;
   });
+  const scrollRef = useRef<ScrollView | null>(null);
+  const chipTops = useRef<Record<string, number>>({});
+  const pendingScrollKey = useRef<string | null>(initialSelectedKey);
+  const handleSelect = (word: WordEntry) => {
+    const key = `${word.spanish}|${word.english}`;
+    const next = selectedKey === key ? null : key;
+    pendingScrollKey.current = next;
+    setSelectedKey(next);
+    setStatusFilter('progress');
+    if (next) {
+      const top = chipTops.current[key];
+      if (top != null) scrollRef.current?.scrollTo({ y: Math.max(0, top - 8), animated: true });
+    }
+  };
+  const handleChipLayout = (key: string) => (event: LayoutChangeEvent) => {
+    const top = event.nativeEvent.layout.y;
+    chipTops.current[key] = top;
+    if (pendingScrollKey.current === key) {
+      pendingScrollKey.current = null;
+      scrollRef.current?.scrollTo({ y: Math.max(0, top - 8), animated: true });
+    }
+  };
   return <>
     <BackHeading title={group === 'progress' ? 'In progress' : group === 'learned' ? 'Learned' : 'Words ahead'} count={`${group === 'progress' ? 86 : list.length} words`} onBack={onBack} />
-    <View style={styles.filters}>{filters.map(item => <Pressable key={item} onPress={() => setFilter(item)} style={[styles.filterChip, styles.shaderOutline, filter === item && styles.filterActive]}><ChalkOutline color={filter === item ? chalk.yellow : chalk.line} radius={20} strokeWidth={1.5} /><ChalkText style={[styles.filterText, filter === item && styles.filterTextActive]}>{item}</ChalkText></Pressable>)}</View>
-    <ScrollView contentContainerStyle={styles.listPage} showsVerticalScrollIndicator={false}>
-      <View style={[styles.wordCloud, styles.wordCloudShader]}><HandDrawnStroke color="#586064" strokeWidth={1} shape="line" styleType="chalkClean" style={styles.wordCloudRule} seed="word-list-separator" />{visibleWords.map((word, index) => <WordChip key={`${word.spanish}-${index}`} word={word} count={(index * 7 + 4) % 20 + 1} onPress={() => onWord(word)} />)}</View>
-      {group === 'progress' ? visibleWords.map(word => <Pressable key={word.spanish} onPress={() => onWord(word)} style={[styles.wordProgressCard, styles.shaderCard]}><ChalkOutline color={chalk.yellow} radius={20} strokeWidth={1.5} />
-        <ChalkText style={styles.wordProgressSpanish}>{word.spanish}</ChalkText><ChalkText style={styles.wordProgressMeaning}>{word.english} · verb + phrase</ChalkText>
-        <ChalkText style={styles.wordProgressMeta}>WHERE IT LIVES</ChalkText><ChalkText style={styles.wordProgressLesson}>Prepositions · Hidden word · learning 1×</ChalkText>
-      </Pressable>) : null}
+    <View style={styles.filters}>{filters.map(item => <Pressable key={item} onPress={() => setFilter(item)} style={({ pressed }) => [styles.filterChip, styles.shaderOutline, filter === item && styles.filterActive, pressed && styles.pressed]}><ChalkOutline color={filter === item ? chalk.yellow : chalk.line} radius={20} strokeWidth={1.5} /><ChalkText style={[styles.filterText, filter === item && styles.filterTextActive]}>{item}</ChalkText></Pressable>)}</View>
+    <ScrollView ref={scrollRef} contentContainerStyle={styles.listPage} showsVerticalScrollIndicator={false}>
+      <Animated.View style={[styles.wordCloud, styles.wordCloudShader]} layout={LinearTransition.duration(300)}><HandDrawnStroke color="#586064" strokeWidth={1} shape="line" styleType="chalkClean" style={styles.wordCloudRule} seed="word-list-separator" />{visibleWords.flatMap((word, index) => {
+        const key = `${word.spanish}|${word.english}`;
+        const chip = <WordChip key={`${word.spanish}-${index}`} word={word} count={(index * 7 + 4) % 20 + 1} selected={selectedKey === key} onPress={() => handleSelect(word)} onLayout={handleChipLayout(key)} />;
+        if (selectedKey !== key) return [chip];
+        const count = (index * 7 + 4) % 20 + 1;
+        const meta = wordMeta(word);
+        const lessonList = wordLessons(word, statusFilter);
+        const lessonExercises = exercises.slice(0, 4);
+        return [chip, <Animated.View key={`panel-${key}`} style={styles.wordPanel} layout={LinearTransition.duration(300)} entering={FadeIn.duration(250).delay(150)} exiting={FadeOut.duration(160)}>
+          <ChalkOutline color={chalk.yellow} radius={14} strokeWidth={2} styleType="chalkSketch" seed={`card-${key}`} />
+          <View style={styles.wordPanelTop}>
+            <View style={styles.wordPanelWordWrap}>
+              <ChalkText numberOfLines={1} style={styles.wordPanelWord}>{word.spanish}</ChalkText>
+              <ChalkText numberOfLines={2} style={styles.wordPanelTranslation}>{word.english} · {meta.part}</ChalkText>
+            </View>
+            <View style={styles.wordPanelCountWrap}>
+              <ChalkText style={styles.wordPanelCount}>{count}</ChalkText>
+              <ChalkText style={styles.wordPanelCountLabel}>times shown</ChalkText>
+            </View>
+          </View>
+          <View style={styles.liveHead}>
+            <ChalkText style={styles.liveTitle}>WHERE IT LIVES</ChalkText>
+            <View style={styles.liveFilters}>
+              {(['learned', 'progress', 'future'] as const).map(status => (
+                <Pressable key={status} onPress={() => setStatusFilter(status)} style={({ pressed }) => [styles.filterChip, styles.liveFilterChip, styles.shaderOutline, statusFilter === status && styles.filterActive, pressed && styles.pressed]}>
+                  <ChalkOutline color={statusFilter === status ? chalk.yellow : chalk.line} radius={20} strokeWidth={1.5} />
+                  <ChalkText style={[styles.filterText, statusFilter === status && styles.filterTextActive]}>{status === 'learned' ? 'Learned' : status === 'progress' ? 'In progress' : 'Future'}</ChalkText>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+          {lessonList.map(item => {
+            const icon = statusFilter === 'learned' ? '✓' : statusFilter === 'future' ? '○' : '◐';
+            const iconColor = statusFilter === 'learned' ? chalk.mint : statusFilter === 'future' ? chalk.muted : chalk.yellow;
+            return <View key={item.id}>
+              <View style={styles.liveLessonRow}>
+                <Image source={lessonStickerSource(item)} resizeMode="contain" style={styles.liveLessonSticker} />
+                <ChalkText numberOfLines={1} style={styles.liveLessonTitle}>{item.title}</ChalkText>
+                <Text style={[styles.liveLessonStatus, { color: iconColor }]}>{icon}</Text>
+              </View>
+              {statusFilter === 'progress' ? lessonExercises.map((exercise, exerciseIndex) => {
+                const status = lessonExerciseStatus(item, exerciseIndex);
+                return <View key={exercise.id} style={[styles.statusRow, styles.rowShader]}>
+                  <Text style={[styles.statusMark, { color: status === 'learned' ? chalk.mint : status === 'progress' ? chalk.yellow : chalk.muted }]}>{status === 'learned' ? '✓' : status === 'progress' ? '◐' : '○'}</Text>
+                  <ChalkText style={styles.statusName}>{exercise.title}</ChalkText>
+                  {status !== 'future' ? <ChalkText style={styles.statusMeta}>{exerciseSeenCount(word, exerciseIndex)}×</ChalkText> : null}
+                  <ChalkFill color="#454c4e" style={styles.statusRule} />
+                </View>;
+              }) : null}
+            </View>;
+          })}
+          <View style={styles.wordPanelButtons}>
+            <OutlineButton title="Show more" color={chalk.yellow} icon="plus" onPress={() => onFrequency(word, 'more')} style={styles.wordPanelButton} />
+            <OutlineButton title="Show less" color={chalk.coral} icon="minus" onPress={() => onFrequency(word, 'less')} style={styles.wordPanelButton} />
+            <OutlineButton title="I know it" color={chalk.mint} icon="check" onPress={() => onFrequency(word, 'learned')} style={styles.wordPanelButton} />
+          </View>
+        </Animated.View>];
+      })}</Animated.View>
     </ScrollView>
   </>;
 }
@@ -101,7 +198,7 @@ export function WordDetailsScreen({ word, group, onBack, onFrequency, onExercise
         <View style={styles.wordTop}><ChalkText style={styles.wordDetailSpanish}>{word.spanish}</ChalkText><ChalkText style={styles.wordNumber}>4</ChalkText></View>
         <ChalkText style={styles.wordDetailMeaning}>{word.english} · verb + phrase</ChalkText><ChalkText style={styles.wordSectionTitle}>WHERE IT LIVES</ChalkText>
         <View style={styles.locationRow}><Text style={styles.locationIcon}>☕</Text><ChalkText style={styles.locationTitle}>Prepositions</ChalkText></View>
-        {linkedExercises.map((exercise, index) => <Pressable key={exercise} onPress={() => onExercise(exercise)} style={[styles.statusRow, styles.rowShader]}><Text style={[styles.statusMark, { color: index === 0 ? chalk.mint : chalk.yellow }]}>{index === 0 ? '✓' : '◐'}</Text><ChalkText style={styles.statusName}>{exercise}</ChalkText><ChalkText style={styles.statusMeta}>{index === 0 ? 'learned · 3×' : 'learning · 1×'}</ChalkText><ChalkFill color="#454c4e" style={styles.statusRule} /></Pressable>)}
+        {linkedExercises.map((exercise, index) => <Pressable key={exercise} onPress={() => onExercise(exercise)} style={({ pressed }) => [styles.statusRow, styles.rowShader, pressed && styles.pressed]}><Text style={[styles.statusMark, { color: index === 0 ? chalk.mint : chalk.yellow }]}>{index === 0 ? '✓' : '◐'}</Text><ChalkText style={styles.statusName}>{exercise}</ChalkText><ChalkText style={styles.statusMeta}>{index === 0 ? 'learned · 3×' : 'learning · 1×'}</ChalkText><ChalkFill color="#454c4e" style={styles.statusRule} /></Pressable>)}
         <View style={styles.wordActions}><OutlineButton title="Show more" color={chalk.yellow} onPress={() => onFrequency('more')} /><OutlineButton title="Show less" color={chalk.coral} onPress={() => onFrequency('less')} /><OutlineButton title="I know it" color={chalk.mint} icon="check" onPress={() => onFrequency('learned')} /></View>
       </View>
     </ScrollView>
@@ -120,7 +217,7 @@ export function WordFrequencyScreen({ word, mode, onBack, onSave }: {
       <View style={styles.wordToken}><PaperText style={styles.wordTokenText}>{word.spanish}</PaperText></View>
       <ChalkText style={styles.wordFrequencyHint}>{mode === 'more' ? 'It will come up more often in the exercises you tick.' : mode === 'less' ? 'Where another word can take its place, it will. Where it’s the only word, it stays.' : 'Review your progress, then choose whether to archive this word.'}</ChalkText>
       {mode === 'learned' ? <View style={styles.learnedStats}><ChalkText style={styles.statBox}>12  times done</ChalkText><ChalkText style={styles.statBox}>9  with no mistakes</ChalkText></View> : null}
-      {items.map((item, index) => <Pressable key={item} onPress={() => setSelected(value => value.includes(item) ? value.filter(entry => entry !== item) : [...value, item])} style={[styles.exerciseCheckRow, styles.rowShader]}>
+      {items.map((item, index) => <Pressable key={item} onPress={() => setSelected(value => value.includes(item) ? value.filter(entry => entry !== item) : [...value, item])} style={({ pressed }) => [styles.exerciseCheckRow, styles.rowShader, pressed && styles.pressed]}>
         <View style={styles.checkboxWrap}><ChalkOutline color={selected.includes(item) ? chalk.mint : chalk.muted} radius={6} strokeWidth={2} /><Text style={[styles.checkbox, styles.checkboxText, selected.includes(item) && styles.checkboxChecked]}>{selected.includes(item) ? '✓' : ''}</Text></View><View style={styles.exerciseCheckCopy}><ChalkText style={styles.exerciseCheckTitle}>{item}</ChalkText>{index > 0 ? <ChalkText style={styles.exerciseCheckHint}>{selected.includes(item) ? 'swapped for another word' : 'only word here · stays'}</ChalkText> : null}</View><ChalkFill color="#50585b" style={styles.exerciseCheckRule} />
       </Pressable>)}
       <View style={styles.frequencySave}><OutlineButton title={mode === 'more' ? 'Add more' : mode === 'less' ? 'Take it out' : 'Yes, I’ve learned it'} subtitle={mode === 'learned' ? 'moves to Learned' : undefined} onPress={() => onSave(selected)} color={mode === 'less' ? chalk.coral : mode === 'learned' ? chalk.mint : chalk.yellow} icon={mode === 'learned' ? 'check' : undefined} /></View>
@@ -129,40 +226,123 @@ export function WordFrequencyScreen({ word, mode, onBack, onSave }: {
   </>;
 }
 
-function WordChip({ word, count, onPress }: { word: WordEntry; count: number; onPress: () => void }) {
+function WordChip({ word, count, onPress, selected = false, onLayout }: { word: WordEntry; count: number; onPress: () => void; selected?: boolean; onLayout?: (event: LayoutChangeEvent) => void }) {
   const wordHash = word.spanish.split('').reduce((total, character) => total + character.charCodeAt(0), 0);
   const stickerIndex = wordHash % chalkCatAssets.paperStickers.length;
-  return <Pressable onPress={onPress} style={[styles.wordChip, { width: getWordChipWidth(word.spanish) }]}>
+  return <Pressable onPress={onPress} onLayout={onLayout} style={({ pressed }) => [styles.wordChip, { width: getWordChipWidth(word.spanish) }, pressed && styles.pressed]}>
     <Image source={chalkCatAssets.paperStickers[stickerIndex]} resizeMode="stretch" style={styles.wordNoteImage} />
+    {selected ? <View pointerEvents="none" style={styles.wordSelectedOutline}><ChalkOutline color={chalk.yellow} radius={16} strokeWidth={2} styleType="chalkSketch" seed={`word-${word.spanish}`} /></View> : null}
     <View style={styles.wordChipContent}><PaperText numberOfLines={1} style={styles.wordChipText}>{word.spanish}</PaperText></View>
     <PaperText font={paperFonts.readable} inkColor={paperInkColors[wordHash % paperInkColors.length]} style={styles.wordCount}>{count}</PaperText>
   </Pressable>;
 }
 
+function wordMeta(word: WordEntry): { part: string; set: string } {
+  for (const list of allWordLists) {
+    if (list.words.some(entry => entry.spanish === word.spanish && entry.english === word.english)) {
+      return { part: list.id === 'common-verbs' ? 'Verb' : 'Noun', set: list.title };
+    }
+  }
+  if (word.english.startsWith('dummy verb')) return { part: 'Verb', set: 'Practice verbs' };
+  if (word.english.startsWith('dummy prep')) return { part: 'Preposition', set: 'Practice prepositions' };
+  return { part: 'Noun', set: 'Practice words' };
+}
+
+function wordLesson(word: WordEntry): Lesson {
+  for (const list of allWordLists) {
+    if (list.words.some(entry => entry.spanish === word.spanish && entry.english === word.english)) {
+      const lessonId = list.id === 'animals' ? 'animals' : list.id === 'food' ? 'food' : list.id === 'common-verbs' ? 'irregular' : 'travel';
+      return lessons.find(lesson => lesson.id === lessonId) ?? lessons[0];
+    }
+  }
+  if (word.english.startsWith('dummy verb')) return lessons.find(lesson => lesson.id === 'irregular') ?? lessons[0];
+  if (word.english.startsWith('dummy prep')) return lessons.find(lesson => lesson.id === 'prepositions') ?? lessons[0];
+  if (word.english.startsWith('dummy short')) return lessons.find(lesson => lesson.id === 'greetings') ?? lessons[0];
+  return lessons.find(lesson => lesson.id === 'food') ?? lessons[0];
+}
+
+function wordLessons(word: WordEntry, filter: 'learned' | 'progress' | 'future'): Lesson[] {
+  const state: LessonState = filter === 'future' ? 'ahead' : filter;
+  const primary = wordLesson(word);
+  const pool = lessons.filter(lesson => lesson.state === state);
+  if (pool.length === 0) return [];
+  const hash = [...word.spanish].reduce((total, character) => total + character.charCodeAt(0), 0);
+  const wanted = state === 'progress' ? 2 + (hash % 2) : 3;
+  const start = hash % pool.length;
+  const ordered = pool.slice(start).concat(pool.slice(0, start));
+  const picked = ordered.slice(0, Math.min(wanted, pool.length));
+  if (primary.state === state && !picked.some(lesson => lesson.id === primary.id)) {
+    picked[picked.length - 1] = primary;
+  }
+  return picked;
+}
+
+function lessonStickerSource(lesson: Lesson) {
+  const stateLessons = lessons.filter(item => item.state === lesson.state);
+  const lessonIndex = Math.max(0, stateLessons.findIndex(item => item.id === lesson.id));
+  const group = lessonStickerGroups[lesson.state];
+  return group[lessonIndex % group.length];
+}
+
+function lessonExerciseStatus(lesson: Lesson, index: number): 'learned' | 'progress' | 'future' {
+  if (lesson.state === 'learned') return 'learned';
+  if (lesson.state === 'ahead') return 'future';
+  return index === 0 ? 'learned' : index === 1 ? 'progress' : 'future';
+}
+
+function exerciseSeenCount(word: WordEntry, index: number): number {
+  const hash = word.spanish.split('').reduce((total, character) => total + character.charCodeAt(0), 0);
+  return ((hash + index * 5) % 11) + 2;
+}
+
 function wordsForGroup(group: WordGroup): WordEntry[] {
-  if (group === 'learned') return words.slice(0, 10);
-  if (group === 'progress') return words.slice(10, 19);
-  return words.slice(19);
+  if (group === 'learned') return [...baseWords.slice(0, 10), ...dummyWords.slice(0, 40)];
+  if (group === 'progress') return [...baseWords.slice(10, 19), ...dummyWords.slice(40, 80)];
+  return [...baseWords.slice(19), ...dummyWords.slice(80)];
 }
 
 function overviewWordsForGroup(group: WordGroup): WordEntry[] {
   const examples = wordsForGroup(group);
-  return Array.from({ length: 60 }, (_, index) => examples[index % examples.length]);
+  return Array.from({ length: 120 }, (_, index) => examples[index % examples.length]);
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, justifyContent: 'flex-start' }, group: { marginBottom: 6 }, groupHeading: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -14, marginBottom: 6 }, groupIcon: { width: 34, alignItems: 'center', justifyContent: 'center' }, groupTitle: { color: chalk.paper, fontSize: 19, flex: 1, fontWeight: '700', fontStyle: 'italic' }, detailsPill: { borderWidth: 1, borderStyle: 'dashed', borderColor: chalk.line, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 6 }, detailsText: { color: chalk.muted, fontSize: 11, fontStyle: 'italic' }, wordCloud: { flexDirection: 'row', flexWrap: 'wrap', gap: 1, borderTopWidth: 1, borderColor: '#586064', paddingTop: 8 }, wordChip: { position: 'relative', alignSelf: 'flex-start', flexShrink: 0, overflow: 'visible', borderRadius: 8, marginTop: 1, minWidth: 72, height: 50, justifyContent: 'center' }, wordChipContent: { marginLeft: 8, marginRight: 18, alignSelf: 'stretch', justifyContent: 'center' }, wordChipText: { color: chalk.ink, fontSize: 19, fontWeight: '800', fontStyle: 'italic' }, wordNoteImage: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }, wordCount: { position: 'absolute', right: 3, top: 2, minWidth: 12, textAlign: 'center', fontSize: 11 }, filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 12 }, filterChip: { borderColor: chalk.line, borderWidth: 1.5, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7 }, filterActive: { borderColor: chalk.yellow }, filterText: { color: chalk.muted, fontStyle: 'italic' }, filterTextActive: { color: chalk.yellow }, listPage: { paddingHorizontal: 20, paddingBottom: 28 }, wordProgressCard: { marginTop: 14, padding: 18, borderWidth: 1.5, borderColor: chalk.yellow, borderRadius: 20, backgroundColor: chalk.panel }, wordProgressSpanish: { color: chalk.yellow, fontSize: 26, fontWeight: '800', fontStyle: 'italic' }, wordProgressMeaning: { color: chalk.muted, fontSize: 15, fontStyle: 'italic', marginTop: 4 }, wordProgressMeta: { color: chalk.muted, marginTop: 17, fontSize: 13, fontStyle: 'italic' }, wordProgressLesson: { color: chalk.paper, marginTop: 8, fontSize: 16, fontWeight: '700' }, detailPage: { paddingHorizontal: 20, paddingBottom: 30 }, wordDetailCard: { padding: 20, borderWidth: 2, borderColor: chalk.yellow, borderRadius: 22, backgroundColor: chalk.panel }, wordTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, wordDetailSpanish: { color: chalk.yellow, fontSize: 32, fontWeight: '900', fontStyle: 'italic' }, wordNumber: { color: chalk.paper, fontSize: 32, fontWeight: '800' }, wordDetailMeaning: { color: chalk.muted, fontSize: 16, fontStyle: 'italic', marginTop: 4 }, wordSectionTitle: { color: chalk.muted, fontSize: 14, marginTop: 21, fontStyle: 'italic' }, locationRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, marginBottom: 8 }, locationIcon: { fontSize: 24, color: chalk.yellow }, locationTitle: { color: chalk.paper, fontSize: 19, fontWeight: '800', fontStyle: 'italic' }, statusRow: { minHeight: 43, borderBottomWidth: 1, borderColor: '#454c4e', flexDirection: 'row', alignItems: 'center', gap: 10 }, statusMark: { width: 26, fontSize: 21, textAlign: 'center' }, statusName: { flex: 1, color: chalk.paper, fontSize: 16, fontStyle: 'italic' }, statusMeta: { color: chalk.muted, fontSize: 13, fontStyle: 'italic' }, wordActions: { gap: 10, marginTop: 20 }, wordToken: { alignSelf: 'flex-start', borderRadius: 8, backgroundColor: '#f2df9e', paddingHorizontal: 15, paddingVertical: 10, marginBottom: 12 }, wordTokenText: { color: chalk.ink, fontSize: 20, fontWeight: '800', fontStyle: 'italic' }, wordFrequencyHint: { color: chalk.muted, fontSize: 16, fontStyle: 'italic', marginBottom: 16 }, exerciseCheckRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 63, borderBottomWidth: 1, borderStyle: 'dashed', borderColor: '#50585b' }, checkbox: { width: 30, height: 30, borderWidth: 2, borderRadius: 6, borderColor: chalk.muted, color: chalk.mint, textAlign: 'center', textAlignVertical: 'center', fontSize: 21 }, checkboxChecked: { borderColor: chalk.mint }, exerciseCheckCopy: { flex: 1 }, exerciseCheckTitle: { color: chalk.paper, fontSize: 18, fontStyle: 'italic', fontWeight: '700' }, exerciseCheckHint: { color: chalk.muted, fontSize: 13, fontStyle: 'italic' }, learnedStats: { flexDirection: 'row', gap: 10, marginBottom: 15 }, statBox: { flex: 1, color: chalk.paper, padding: 16, borderWidth: 1.5, borderColor: chalk.muted, borderRadius: 14, textAlign: 'center', fontSize: 15 }, frequencySave: { marginTop: 22, marginBottom: 12 },
+  page: { flex: 1, position: 'relative', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, justifyContent: 'flex-start' }, group: { marginBottom: 6 }, groupHeading: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -14, marginBottom: 6 }, groupIcon: { width: 34, alignItems: 'center', justifyContent: 'center' }, groupTitle: { color: chalk.paper, fontSize: 19, flex: 1, fontWeight: '700', fontStyle: 'italic' }, wordCloud: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, borderTopWidth: 1, borderColor: '#586064', paddingTop: 8 }, wordChip: { position: 'relative', alignSelf: 'flex-start', flexShrink: 0, overflow: 'visible', borderRadius: 8, minWidth: 72, height: 50, justifyContent: 'center' }, wordChipContent: { marginLeft: 8, marginRight: 18, alignSelf: 'stretch', justifyContent: 'center' }, wordChipText: { color: chalk.ink, fontSize: 19, fontWeight: '800', fontStyle: 'italic' }, wordNoteImage: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }, wordCount: { position: 'absolute', right: 3, top: 2, minWidth: 12, textAlign: 'center', fontSize: 11 }, wordSelectedOutline: { position: 'absolute', left: -7, right: -7, top: -7, bottom: -7 }, detailPage: { paddingHorizontal: 20, paddingBottom: 30 }, wordDetailCard: { padding: 20, borderWidth: 2, borderColor: chalk.yellow, borderRadius: 22, backgroundColor: chalk.panel }, wordTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, wordDetailSpanish: { color: chalk.yellow, fontSize: 32, fontWeight: '900', fontStyle: 'italic' }, wordNumber: { color: chalk.paper, fontSize: 32, fontWeight: '800' }, wordDetailMeaning: { color: chalk.muted, fontSize: 16, fontStyle: 'italic', marginTop: 4 }, wordSectionTitle: { color: chalk.muted, fontSize: 14, marginTop: 21, fontStyle: 'italic' }, locationRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, marginBottom: 8 }, locationIcon: { fontSize: 24, color: chalk.yellow }, locationTitle: { color: chalk.paper, fontSize: 19, fontWeight: '800', fontStyle: 'italic' }, statusRow: { minHeight: 43, borderBottomWidth: 1, borderColor: '#454c4e', flexDirection: 'row', alignItems: 'center', gap: 10 }, statusMark: { width: 26, fontSize: 21, textAlign: 'center' }, statusName: { flex: 1, color: chalk.paper, fontSize: 16, fontStyle: 'italic' }, statusMeta: { color: chalk.muted, fontSize: 13, fontStyle: 'italic' }, wordActions: { gap: 10, marginTop: 20 }, wordToken: { alignSelf: 'flex-start', borderRadius: 8, backgroundColor: '#f2df9e', paddingHorizontal: 15, paddingVertical: 10, marginBottom: 12 }, wordTokenText: { color: chalk.ink, fontSize: 20, fontWeight: '800', fontStyle: 'italic' }, wordFrequencyHint: { color: chalk.muted, fontSize: 16, fontStyle: 'italic', marginBottom: 16 }, exerciseCheckRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 63, borderBottomWidth: 1, borderStyle: 'dashed', borderColor: '#50585b' }, checkbox: { width: 30, height: 30, borderWidth: 2, borderRadius: 6, borderColor: chalk.muted, color: chalk.mint, textAlign: 'center', textAlignVertical: 'center', fontSize: 21 }, checkboxChecked: { borderColor: chalk.mint }, exerciseCheckCopy: { flex: 1 }, exerciseCheckTitle: { color: chalk.paper, fontSize: 18, fontStyle: 'italic', fontWeight: '700' }, exerciseCheckHint: { color: chalk.muted, fontSize: 13, fontStyle: 'italic' }, learnedStats: { flexDirection: 'row', gap: 10, marginBottom: 15 }, statBox: { flex: 1, color: chalk.paper, padding: 16, borderWidth: 1.5, borderColor: chalk.muted, borderRadius: 14, textAlign: 'center', fontSize: 15 }, frequencySave: { marginTop: 22, marginBottom: 12 },
   moreEllipsis: { minWidth: 56, height: 50, justifyContent: 'center', alignItems: 'center' }, moreEllipsisText: { color: chalk.yellow, fontSize: 26, fontWeight: '800' },
-  wordCloudRule: { position: 'absolute', top: 0, left: 0, right: 0, height: 1 },
+  filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 12 }, filterChip: { borderColor: chalk.line, borderWidth: 1.5, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7 }, filterActive: { borderColor: chalk.yellow }, filterText: { color: chalk.muted, fontStyle: 'italic' }, filterTextActive: { color: chalk.yellow }, listPage: { paddingHorizontal: 20, paddingBottom: 28 },   wordCloudRule: { position: 'absolute', top: 0, left: 0, right: 0, height: 1 },
   shaderOutline: { position: 'relative', borderWidth: 0 },
   wordCloudShader: { position: 'relative', borderTopWidth: 0 },
-  detailsContent: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  detailsPillLarge: { paddingHorizontal: 12, paddingVertical: 8 },
-  detailsTextLarge: { color: chalk.muted, fontSize: 13, fontStyle: 'italic' },
   shaderCard: { position: 'relative', borderWidth: 0 },
   rowShader: { position: 'relative', borderBottomWidth: 0 },
   statusRule: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 1 },
   checkboxWrap: { position: 'relative', width: 30, height: 30, justifyContent: 'center', alignItems: 'center' },
   checkboxText: { borderWidth: 0 },
   exerciseCheckRule: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 1 },
+  headingWrap: { position: 'relative', zIndex: 10 },
+  headingRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  headingTitleWrap: { flex: 1 },
+  infoButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  hintDismiss: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 19 },
+  hintBubble: { position: 'absolute', left: 20, right: 20, zIndex: 20, elevation: 5, marginTop: 4, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: chalk.panel, borderRadius: 14 },
+  hintText: { color: chalk.muted, fontSize: 14, fontStyle: 'italic' },
+  wordPanel: { position: 'relative', width: '100%', backgroundColor: chalk.panel, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, gap: 8, marginTop: 4, marginBottom: 4 },
+  wordPanelTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  wordPanelWordWrap: { flex: 1, minWidth: 0 },
+  wordPanelWord: { color: chalk.paper, fontSize: 20, fontWeight: '800', fontStyle: 'italic' },
+  wordPanelTranslation: { color: chalk.muted, fontSize: 15, fontStyle: 'italic', marginTop: 2 },
+
+  wordPanelCountWrap: { alignItems: 'flex-end' },
+  wordPanelCount: { color: chalk.yellow, fontSize: 18, fontWeight: '800', fontStyle: 'italic' },
+  wordPanelCountLabel: { color: chalk.muted, fontSize: 11, fontStyle: 'italic' },
+  liveHead: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  liveTitle: { color: chalk.muted, fontSize: 14, fontStyle: 'italic' },
+  liveFilters: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', flexShrink: 1 },
+  liveFilterChip: { paddingHorizontal: 9, paddingVertical: 5 },
+  liveLessonRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
+  liveLessonSticker: { width: 48, height: 48 },
+  liveLessonTitle: { color: chalk.paper, fontSize: 18, fontWeight: '800', fontStyle: 'italic', flex: 1 },
+  liveLessonStatus: { fontSize: 20, width: 26, textAlign: 'center' },
+  wordPanelButtons: { flexDirection: 'row', gap: 8, alignItems: 'stretch' },
+  wordPanelButton: { flex: 1 },
+  pressed: { opacity: 0.6 },
 });

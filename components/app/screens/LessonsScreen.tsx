@@ -27,7 +27,7 @@ const sections: { state: LessonState; title: string; icon: ChalkIconName }[] = [
   { state: 'ahead', title: 'Lessons ahead', icon: 'clock' },
 ];
 
-const lessonStickerGroups = {
+export const lessonStickerGroups = {
   learned: chalkCatAssets.lessonStickers.slice(0, 10),
   progress: chalkCatAssets.lessonStickers.slice(10, 18),
   ahead: chalkCatAssets.lessonStickers.slice(18),

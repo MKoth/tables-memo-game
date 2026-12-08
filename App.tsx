@@ -3,13 +3,13 @@ import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WordEntry } from './data/wordsData';
-import { ExerciseKey, exerciseComponents, defaultExerciseKeys } from './components/app/exercises/registry';
+import { ExerciseKey, exerciseComponents } from './components/app/exercises/registry';
 import { FrequencyScopeScreen, LessonMenuScreen, LessonsScreen, SectionDetailsScreen } from './components/app/screens/LessonsScreen';
 import { SessionEndScreen, SessionEndVariant } from './components/app/screens/SessionEndScreen';
 import { ExercisePickerScreen } from './components/app/screens/ExercisePickerScreen';
 import { SessionEndPickerScreen } from './components/app/screens/SessionEndPickerScreen';
-import { WordDetailsScreen, WordFrequencyScreen, WordGroup, WordListScreen, WordsScreen } from './components/app/screens/WordsScreen';
-import { ExerciseId, Lesson, LessonState, lessons } from './components/app/model';
+import { WordFrequencyScreen, WordGroup, WordListScreen, WordsScreen } from './components/app/screens/WordsScreen';
+import { Lesson, LessonState, lessons } from './components/app/model';
 import { chalk } from './components/app/ui/theme';
 import { BlackboardBackground } from './components/app/ui/BlackboardBackground';
 import { ChalkOutline } from './components/app/ui/ChalkOutline';
@@ -25,8 +25,7 @@ export default function App() {
   const [sectionState, setSectionState] = useState<LessonState | null>(null);
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
   const [frequencyScope, setFrequencyScope] = useState<{ lesson: Lesson; mode: FrequencyMode } | null>(null);
-  const [selectedWord, setSelectedWord] = useState<{ word: WordEntry; group: WordGroup } | null>(null);
-  const [wordListGroup, setWordListGroup] = useState<WordGroup | null>(null);
+  const [wordListGroup, setWordListGroup] = useState<{ group: WordGroup; initialKey: string | null } | null>(null);
   const [wordFrequency, setWordFrequency] = useState<{ word: WordEntry; mode: 'more' | 'less' | 'learned' } | null>(null);
   const [activeExercise, setActiveExercise] = useState<ExerciseKey | null>(null);
   const [sessionEnd, setSessionEnd] = useState<SessionEndVariant | null>(null);
@@ -36,10 +35,6 @@ export default function App() {
   const [frequencyChoices, setFrequencyChoices] = useState<Record<string, number>>({});
 
   const clearLessonDetail = () => setSelectedLesson(null);
-  const startExercise = (key?: string) => {
-    const candidate = defaultExerciseKeys.includes(key as ExerciseKey) ? key as ExerciseKey : defaultExerciseKeys[Math.floor(Math.random() * defaultExerciseKeys.length)];
-    setActiveExercise(candidate);
-  };
   const openLessonMenu = (lesson: Lesson) => setSelectedLesson(lesson);
   const lessonMenuMore = (mode: FrequencyMode) => {
     if (selectedLesson) setFrequencyScope({ lesson: selectedLesson, mode });
@@ -64,10 +59,10 @@ export default function App() {
     setFrequencyChoices(current => ({ ...current, [frequencyScope.lesson.id]: frequencyScope.mode === 'more' ? 1 : 3 }));
     setFrequencyScope(null);
   }} /></FullScreen></RootProviders>;
-  if (wordFrequency) return <RootProviders><FullScreen><WordFrequencyScreen word={wordFrequency.word} mode={wordFrequency.mode} onBack={() => setWordFrequency(null)} onSave={() => { setWordFrequency(null); setSelectedWord(null); }} /></FullScreen></RootProviders>;
+  if (wordFrequency) return <RootProviders><FullScreen><WordFrequencyScreen word={wordFrequency.word} mode={wordFrequency.mode} onBack={() => setWordFrequency(null)} onSave={() => { setWordFrequency(null); }} /></FullScreen></RootProviders>;
 
   return <RootProviders><DashboardShell tab={tab} onTab={next => {
-    setTab(next); setSectionState(null); setSelectedLesson(null); setSelectedWord(null); setWordListGroup(null);
+    setTab(next); setSectionState(null); setSelectedLesson(null); setWordListGroup(null);
   }}>
     {tab === 'Lessons' ? selectedLesson ? <LessonMenuScreen lesson={selectedLesson} frequency={frequencyChoices[selectedLesson.id] ?? 2} onBack={clearLessonDetail} onMoreOften={() => lessonMenuMore('more')} onLessOften={() => lessonMenuMore('less')} onLearned={onLearned} />
       : sectionState ? <SectionDetailsScreen state={sectionState} lessonItems={displayLessons} frequencyChoices={frequencyChoices} onBack={() => setSectionState(null)} onLessonMenu={openLessonMenu} onExerciseFrequencyChoice={(lesson, exerciseTitle, value) => {
@@ -76,12 +71,8 @@ export default function App() {
         setFrequencyChoices(current => ({ ...current, ...updates }));
       }} />
       : <LessonsScreen lessonItems={displayLessons} onSectionDetails={state => setSectionState(state)} onLessonMenu={openLessonMenu} onContinue={() => setExercisePicker(true)} />
-      : tab === 'Words' ? selectedWord ? <WordDetailsScreen word={selectedWord.word} group={selectedWord.group} onBack={() => setSelectedWord(null)} onFrequency={mode => setWordFrequency({ word: selectedWord.word, mode })} onExercise={title => {
-        const key: ExerciseId = title === 'Translate' ? 'translationChoice' : title === 'Bubble letters' ? 'wordTransformation' : title === 'Match' ? 'translationMatch' : 'table';
-        startExercise(key);
-      }} />
-        : wordListGroup ? <WordListScreen group={wordListGroup} onBack={() => setWordListGroup(null)} onWord={word => setSelectedWord({ word, group: wordListGroup })} />
-        : <WordsScreen onWord={(word, group) => setSelectedWord({ word, group })} onGroup={setWordListGroup} />
+      : tab === 'Words' ? wordListGroup ? <WordListScreen key={`${wordListGroup.group}-${wordListGroup.initialKey ?? 'all'}`} group={wordListGroup.group} initialSelectedKey={wordListGroup.initialKey} onBack={() => setWordListGroup(null)} onFrequency={(word, mode) => setWordFrequency({ word, mode })} />
+        : <WordsScreen onGroup={(group, word) => setWordListGroup({ group, initialKey: word ? `${word.spanish}|${word.english}` : null })} />
       : <SimpleTab tab={tab} />}
   </DashboardShell></RootProviders>;
 }
