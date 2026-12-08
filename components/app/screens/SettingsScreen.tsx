@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { ChalkFill } from '../ui/ChalkFill';
 import { ChalkIcon } from '../ui/ChalkIcon';
 import { ChalkOutline } from '../ui/ChalkOutline';
@@ -24,7 +25,7 @@ export function SettingsScreen({ onOffline }: { onOffline: () => void }) {
   const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
   const toggleExercise = (id: string) => setExercises(current => current.map(item => item.id === id ? { ...item, enabled: !item.enabled } : item));
   const stepExercise = (id: string, delta: number) => setExercises(current => current.map(item => item.id === id ? { ...item, doneAfter: clamp(item.doneAfter + delta, 1, 20) } : item));
-  return <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.page}>
+  return <Animated.View entering={FadeIn.duration(320)} style={styles.screen}><ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.page}>
     <ChalkText style={styles.title}>Settings</ChalkText>
     <HandDrawnStroke color={chalk.yellow} strokeWidth={3} shape="line" styleType="chalkSketch" seed="settings-heading-rule" style={styles.rule} />
     <ChalkText style={styles.sectionLabel}>LEARNING RULES</ChalkText>
@@ -65,7 +66,7 @@ export function SettingsScreen({ onOffline }: { onOffline: () => void }) {
       <ChalkText style={styles.rowLabel}>Offline</ChalkText>
       <ChalkText style={styles.menuArrow}>›</ChalkText>
     </Pressable>
-  </ScrollView>;
+  </ScrollView></Animated.View>;
 }
 
 function Stepper({ value, onDec, onInc, dimmed = false }: {
@@ -86,6 +87,7 @@ function Stepper({ value, onDec, onInc, dimmed = false }: {
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   page: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 30 },
   title: { color: chalk.yellow, fontSize: 36, fontWeight: '800', fontStyle: 'italic' },
   rule: { width: 122, height: 4, marginTop: 2, marginBottom: 16 },

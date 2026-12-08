@@ -62,7 +62,6 @@ export const chalkCatAssets = {
     require('../../../assets/images/chalk_cat_ui/Pins/pin10.png'),
   ],
   wordNote: require('../../../assets/images/chalk_cat_ui/Sticky-Notes/Sticky-Notes1.png'),
-  magnetPin: require('../../../assets/images/chalk_cat_ui/MagnetPins/MagnetPin1.png'),
   greenPocketBack: require('../../../assets/images/chalk_cat_ui/Images to use in UI for pockets/Fabric Pocket Green Backdrop.png'),
   greenPocketFront: require('../../../assets/images/chalk_cat_ui/Images to use in UI for pockets/Fabric Pocket Green Front.png'),
   yellowPocketBack: require('../../../assets/images/chalk_cat_ui/Images to use in UI for pockets/Fabric Pocket Yellow Backdrop.png'),

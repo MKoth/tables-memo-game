@@ -1,4 +1,6 @@
 import { Canvas, Group, Path, Shader } from '@shopify/react-native-skia';
+import { useContext } from 'react';
+import { AssetGateVisibilityContext } from './AssetGateContext';
 import { chalkColorUniform, chalkEffect, paperInkEffect } from './materials/chalkShader';
 
 export type ChalkIconName = 'check' | 'play' | 'clock' | 'info' | 'chevronDown' | 'plus' | 'minus' | 'wifiOff';
@@ -17,8 +19,9 @@ const iconPaths: Record<ChalkIconName, string[]> = {
 export function ChalkIcon({ name, size, color, material = 'chalk', strokeWidth = 2 }: { name: ChalkIconName; size: number; color: string; material?: 'chalk' | 'paperInk'; strokeWidth?: number }) {
   const scale = size / 24;
   const effect = material === 'paperInk' ? paperInkEffect : chalkEffect;
+  const assetGateVisible = useContext(AssetGateVisibilityContext);
 
-  return <Canvas style={{ width: size, height: size }} pointerEvents="none">
+  return <Canvas key={`chalk-icon-${assetGateVisible}`} style={{ width: size, height: size }} pointerEvents="none">
     {effect ? <Group transform={[{ scale }]}>
       {iconPaths[name].map(path => <Path key={path} path={path} style="stroke" strokeWidth={strokeWidth} strokeCap="round" strokeJoin="round">
         <Shader source={effect} uniforms={{

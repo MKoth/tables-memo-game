@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ChalkImage } from '../ui/AssetGate';
 import { ChalkOutline } from '../ui/ChalkOutline';
 import { ChalkText } from '../ui/ChalkText';
 import { OutlineButton } from '../ui/ChalkUI';
@@ -31,7 +32,7 @@ export function OfflineScreen({ onBack }: { onBack: () => void }) {
       <View style={styles.cardHead}>
         <ChalkText style={styles.cardTitle}>Download current lessons</ChalkText>
         <View style={styles.stickerRow}>
-          {currentStickers.map((source, index) => <Image key={index} source={source} resizeMode="contain" style={styles.sticker} />)}
+          {currentStickers.map((source, index) => <ChalkImage key={index} source={source} resizeMode="contain" style={styles.sticker} />)}
         </View>
       </View>
       <View style={styles.statRow}>
@@ -47,7 +48,7 @@ export function OfflineScreen({ onBack }: { onBack: () => void }) {
       <View style={styles.cardHead}>
         <ChalkText style={styles.cardTitle}>Free up finished lessons</ChalkText>
         <View style={styles.stickerRow}>
-          {finishedStickers.map((source, index) => <Image key={index} source={source} resizeMode="contain" style={styles.sticker} />)}
+          {finishedStickers.map((source, index) => <ChalkImage key={index} source={source} resizeMode="contain" style={styles.sticker} />)}
         </View>
       </View>
       <View style={styles.statRow}>

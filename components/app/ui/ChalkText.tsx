@@ -4,6 +4,7 @@ import { Platform, StyleSheet, Text as NativeText, View, type TextProps, type Te
 import { chalkColorUniform, chalkEffect } from './materials/chalkShader';
 import { resolveChalkFontFamily, resolveSystemFontFamily } from './fontFamily';
 import { ChalkFontContext } from './ChalkFontProvider';
+import { AssetGateVisibilityContext } from './AssetGateContext';
 
 type TextLine = { text: string; x: number; y: number; height: number };
 const fontCache = new Map<string, ReturnType<typeof matchFont>>();
@@ -36,7 +37,9 @@ function renderWeight(weight: TextStyle['fontWeight']): SkiaFontWeight {
 
 export function ChalkText({ children, style, onTextLayout, ...props }: TextProps) {
   const [lines, setLines] = useState<TextLine[]>([]);
+  const [measuredText, setMeasuredText] = useState('');
   const fontManager = useContext(ChalkFontContext);
+  const assetGateVisible = useContext(AssetGateVisibilityContext);
   const textStyle = StyleSheet.flatten(style) as TextStyle | undefined;
   const color = typeof textStyle?.color === 'string' ? textStyle.color : '#f4f1e8';
   const fontSize = typeof textStyle?.fontSize === 'number' ? textStyle.fontSize : 14;
@@ -60,20 +63,22 @@ export function ChalkText({ children, style, onTextLayout, ...props }: TextProps
   const plainText = flattenText(children);
   const nativeStyle = textStyle ? Object.fromEntries(Object.entries(textStyle).filter(([key]) => !layoutStyleKeys.has(key))) : undefined;
   const effect = chalkEffect;
+  const skiaTextReady = Boolean(effect && fontManager && plainText.length > 0 && measuredText === plainText && lines.length > 0);
 
   return <View style={[styles.wrapper, style]}>
     <NativeText
       {...props}
-      style={[nativeStyle, styles.layoutText]}
+      style={[nativeStyle, !skiaTextReady && { color }, skiaTextReady && styles.layoutText]}
       onTextLayout={event => {
         setLines(event.nativeEvent.lines.map(line => ({ text: line.text, x: line.x, y: line.y, height: line.height })));
+        setMeasuredText(plainText);
         onTextLayout?.(event);
       }}>
       {children}
     </NativeText>
-    {effect && fontManager && plainText.length > 0 ? <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+    {skiaTextReady ? <Canvas key={`chalk-text-${assetGateVisible}`} style={StyleSheet.absoluteFill} pointerEvents="none">
       {lines.map((line, index) => <SkiaText key={`${index}:${line.text}`} x={line.x} y={line.y + line.height * 0.82} text={line.text} font={font}>
-        <Shader source={effect} uniforms={{
+        <Shader source={effect!} uniforms={{
           chalkColor: chalkColorUniform(color),
           opacity: 1,
           grainIntensity: 1.15,

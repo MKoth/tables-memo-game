@@ -4,6 +4,7 @@ import { Platform, StyleSheet, Text as NativeText, View, type TextProps, type Te
 import { ChalkFontContext } from './ChalkFontProvider';
 import { paperFonts, paperTextSizeIncrease, pickPaperInkColor, type PaperInkColor } from './paperTheme';
 import { resolveSystemFontFamily } from './fontFamily';
+import { AssetGateVisibilityContext } from './AssetGateContext';
 
 export type PaperFont = (typeof paperFonts)[keyof typeof paperFonts];
 
@@ -46,9 +47,11 @@ function resolveWeight(weight: TextStyle['fontWeight'], font: PaperFont): SkiaFo
 
 export function PaperText({ children, style, onTextLayout, onSkiaMeasure, font = paperFonts.shortNote, inkColor, ...props }: PaperTextProps) {
   const [lines, setLines] = useState<TextLine[]>([]);
+  const [measuredText, setMeasuredText] = useState('');
   const paperInk = useContext(PaperInkContext);
   const [instanceInk] = useState(() => inkColor ?? paperInk ?? pickPaperInkColor());
   const fontManager = useContext(ChalkFontContext);
+  const assetGateVisible = useContext(AssetGateVisibilityContext);
   const textStyle = StyleSheet.flatten(style) as TextStyle | undefined;
   const fontSize = (typeof textStyle?.fontSize === 'number' ? textStyle.fontSize : 16) + paperTextSizeIncrease;
   const fontWeight = resolveWeight(textStyle?.fontWeight, font);
@@ -63,8 +66,9 @@ export function PaperText({ children, style, onTextLayout, onSkiaMeasure, font =
   }, [fontFamily, fontManager, fontSize, fontWeight]);
   const nativeStyle = textStyle ? Object.fromEntries(Object.entries(textStyle).filter(([key]) => !layoutStyleKeys.has(key))) : undefined;
   const nativeLineHeight = Math.max(typeof textStyle?.lineHeight === 'number' ? textStyle.lineHeight : 0, fontSize * 1.2);
-  const measuredTextStyle = [nativeStyle, { fontSize, lineHeight: nativeLineHeight }, styles.hiddenText];
   const text = flattenText(children);
+  const skiaTextReady = Boolean(fontManager && text.length > 0 && measuredText === text && lines.length > 0);
+  const measuredTextStyle = [nativeStyle, { fontSize, lineHeight: nativeLineHeight }, skiaTextReady && styles.hiddenText];
   const skiaTextWidth = useMemo(() => matchedFont.measureText(text).width, [matchedFont, text]);
 
   useEffect(() => {
@@ -87,7 +91,7 @@ export function PaperText({ children, style, onTextLayout, onSkiaMeasure, font =
         }}>
         {children}
       </NativeText>
-      <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Canvas key={`paper-text-direct-${assetGateVisible}`} style={StyleSheet.absoluteFill} pointerEvents="none">
         <SkiaText x={0} y={baselineShift + fontSize * 0.78} text={text} font={matchedFont} color={instanceInk} />
       </Canvas>
     </View>;
@@ -99,11 +103,12 @@ export function PaperText({ children, style, onTextLayout, onSkiaMeasure, font =
       style={fontManager ? measuredTextStyle : style}
       onTextLayout={event => {
         setLines(event.nativeEvent.lines.map(line => ({ text: line.text, x: line.x, y: line.y, height: line.height })));
+        setMeasuredText(text);
         onTextLayout?.(event);
       }}>
       {children}
     </NativeText>
-    {fontManager && text.length > 0 ? <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+    {skiaTextReady ? <Canvas key={`paper-text-${assetGateVisible}`} style={StyleSheet.absoluteFill} pointerEvents="none">
       {lines.map((line, index) => {
         const lineHeight = Math.max(line.height, nativeLineHeight);
         const firstLineY = lines[0]?.y ?? line.y;

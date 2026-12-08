@@ -1,5 +1,6 @@
 import type { PropsWithChildren } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { ChalkImage } from '../AssetGate';
 import { chalkCatAssets } from '../assets';
 
 type Slice = { x: number; width: number };
@@ -68,7 +69,7 @@ export function FabricPocket({ variation, width, centerRepetitions, tileScale = 
     <Panel config={config.back} repetitions={backRepetitions} scale={backScale} shadow style={{ top: 4, left: -3, zIndex: 0 }} />
     <Panel config={config.back} repetitions={backRepetitions} scale={backScale} style={{ top: 0, zIndex: 1 }} />
     <View style={[styles.contentLayer, { top: backHeight * 0.16, height: frontTop, zIndex: 2 }]}>{children}</View>
-    <Image source={config.front.source} resizeMode="stretch" style={{ position: 'absolute', top: frontTop, left: 0, width, height: frontHeight, zIndex: 3 }} />
+    <ChalkImage source={config.front.source} resizeMode="stretch" style={{ position: 'absolute', top: frontTop, left: 0, width, height: frontHeight, zIndex: 3 }} />
   </View>;
 }
 
@@ -99,7 +100,7 @@ function Panel({ config, repetitions, scale, style, shadow = false }: {
 
   return <View pointerEvents="none" style={[styles.panel, style, { width: renderedWidth, height: renderedHeight }]}>
     {slices.map(({ key, crop, x }) => <View key={key} style={{ position: 'absolute', left: x * scale, top: 0, width: crop.width * scale, height: renderedHeight, overflow: 'hidden' }}>
-      <Image source={config.source} resizeMode="stretch" style={[styles.panelImage, { left: -crop.x * scale, width: config.sourceWidth * scale, height: renderedHeight }, shadow && styles.backShadowImage]} />
+      <ChalkImage source={config.source} resizeMode="stretch" style={[styles.panelImage, { left: -crop.x * scale, width: config.sourceWidth * scale, height: renderedHeight }, shadow && styles.backShadowImage]} />
     </View>)}
   </View>;
 }

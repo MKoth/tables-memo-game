@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { ChalkOutline } from '../ui/ChalkOutline';
 import { ChalkText } from '../ui/ChalkText';
 import { chalk } from '../ui/theme';
@@ -16,7 +17,7 @@ export function ThemesScreen({ selected, onSelect }: {
   selected: ThemeChoice;
   onSelect: (theme: ThemeChoice) => void;
 }) {
-  return <View style={styles.page}>
+  return <Animated.View entering={FadeIn.duration(320)} style={styles.page}>
     <ChalkText style={styles.title}>Themes</ChalkText>
     {options.map(item => {
       const active = selected === item.key;
@@ -32,7 +33,7 @@ export function ThemesScreen({ selected, onSelect }: {
         </View>
       </Pressable>;
     })}
-  </View>;
+  </Animated.View>;
 }
 
 const styles = StyleSheet.create({

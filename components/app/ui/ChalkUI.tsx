@@ -1,5 +1,6 @@
-import { useState, type PropsWithChildren, type RefObject } from 'react';
-import { Image, ImageSourcePropType, Pressable, ScrollView, StyleSheet, type StyleProp, Text, View, type ViewStyle } from 'react-native';
+import { type PropsWithChildren, type RefObject } from 'react';
+import { ImageSourcePropType, Pressable, ScrollView, StyleSheet, type StyleProp, Text, View, type ViewStyle } from 'react-native';
+import { ChalkImage } from './AssetGate';
 import { ChalkOutline } from './ChalkOutline';
 import { ChalkFill } from './ChalkFill';
 import { ChalkText } from './ChalkText';
@@ -17,14 +18,14 @@ export function PageHeading({ title, subtitle, compact = false }: { title: strin
 
 export function BackHeading({ title, count, onBack }: { title: string; count?: string; onBack: () => void }) {
   return <View style={styles.backHeading}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={onBack} style={styles.backButton}><ChalkOutline color={chalk.muted} radius={22} strokeWidth={2} /><Text style={styles.backText}>←</Text></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={onBack} style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}><ChalkOutline color={chalk.muted} radius={22} strokeWidth={2} /><Text style={styles.backText}>←</Text></Pressable>
     <View style={styles.backTitle}><ChalkText style={styles.title}>{title}</ChalkText><HandDrawnStroke color={chalk.yellow} strokeWidth={3} shape="line" styleType="chalkClean" style={styles.rule} seed="back-heading-rule" /></View>
     {count ? <ChalkText style={styles.subtitle}>{count}</ChalkText> : null}
   </View>;
 }
 
 export function PaperNote({ source, children, style }: PropsWithChildren<{ source: ImageSourcePropType; style?: object }>) {
-  return <View style={[styles.paperNote, style]}><Image source={source} resizeMode="stretch" style={StyleSheet.absoluteFill} />{children}</View>;
+  return <View style={[styles.paperNote, style]}><ChalkImage source={source} resizeMode="stretch" style={StyleSheet.absoluteFill} />{children}</View>;
 }
 
 export function ProgressBar({ value, color = chalk.yellow, opacity = 1 }: { value: number; color?: string; opacity?: number }) {
@@ -32,15 +33,14 @@ export function ProgressBar({ value, color = chalk.yellow, opacity = 1 }: { valu
 }
 
 export function OutlineButton({ title, onPress, color = chalk.yellow, subtitle, icon, style }: { title: string; onPress: () => void; color?: string; subtitle?: string; icon?: ChalkIconName; style?: StyleProp<ViewStyle> }) {
-  const [pressed, setPressed] = useState(false);
-  return <Pressable accessibilityRole="button" onPress={onPress} onPressIn={() => setPressed(true)} onPressOut={() => setPressed(false)} style={[styles.outlineButton, style]}>
-    <ChalkOutline color={color} radius={20} strokeWidth={2} opacity={pressed ? 0.72 : 1} />
+  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.outlineButton, style, pressed && styles.pressed]}>
+    <ChalkOutline color={color} radius={20} strokeWidth={2} />
     {icon ? <View style={styles.outlineTitleRow}><ChalkIcon name={icon} size={22} strokeWidth={2.6} color={color} /><ChalkText style={[styles.outlineTitle, { color }]}>{title}</ChalkText></View> : <ChalkText style={[styles.outlineTitle, { color }]}>{title}</ChalkText>}{subtitle ? <ChalkText style={styles.outlineSubtitle}>{subtitle}</ChalkText> : null}
   </Pressable>;
 }
 
 export function CheckRow({ title, subtitle, selected, onPress }: { title: string; subtitle?: string; selected: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }} onPress={onPress} style={styles.checkRow}>
+  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }} onPress={onPress} style={({ pressed }) => [styles.checkRow, pressed && styles.pressed]}>
     <View style={[styles.checkbox, selected && styles.checkboxSelected]}><ChalkOutline color={selected ? chalk.mint : chalk.muted} radius={6} strokeWidth={2} /><Text style={styles.checkmark}>{selected ? '✓' : ''}</Text></View>
     <View style={styles.checkCopy}><ChalkText style={styles.checkTitle}>{title}</ChalkText>{subtitle ? <ChalkText style={styles.checkSubtitle}>{subtitle}</ChalkText> : null}</View>
     <ChalkFill color="#50585b" style={styles.checkRule} />
@@ -48,7 +48,7 @@ export function CheckRow({ title, subtitle, selected, onPress }: { title: string
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 34 },
+  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 34 }, pressed: { opacity: 0.6 },
   heading: { marginHorizontal: 4, marginBottom: 25 }, title: { color: chalk.yellow, fontSize: 36, fontWeight: '800', fontStyle: 'italic' },
   headingCompact: { marginBottom: 8 }, titleCompact: { fontSize: 30 }, ruleCompact: { height: 3, width: 104, marginBottom: 5 }, subtitleCompact: { fontSize: 13 },
   rule: { width: 122, height: 4, backgroundColor: chalk.yellow, marginTop: 2, marginBottom: 8 }, subtitle: { color: chalk.muted, fontSize: 15, fontStyle: 'italic' },
