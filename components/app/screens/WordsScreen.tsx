@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { Image, type LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { allWordLists, WordEntry } from '../../../data/wordsData';
 import { chalkCatAssets } from '../ui/assets';
-import { BackHeading, OutlineButton, PageFrame, PageHeading } from '../ui/ChalkUI';
+import { BackHeading, OutlineButton, PageFrame, PageHeading, ProgressBar } from '../ui/ChalkUI';
+import { BottomSheet } from '../ui/BottomSheet';
 import { ChalkFill } from '../ui/ChalkFill';
 import { ChalkOutline } from '../ui/ChalkOutline';
 import { ChalkIcon, type ChalkIconName } from '../ui/ChalkIcon';
@@ -88,10 +89,11 @@ function getWordChipWidth(word: string) {
   return Math.max(72, textWidth + 34);
 }
 
-export function WordListScreen({ group, onBack, initialSelectedKey = null, onFrequency }: { group: WordGroup; onBack: () => void; initialSelectedKey?: string | null; onFrequency: (word: WordEntry, mode: 'more' | 'less' | 'learned') => void }) {
+export function WordListScreen({ group, onBack, initialSelectedKey = null, onFrequencyChoice }: { group: WordGroup; onBack: () => void; initialSelectedKey?: string | null; onFrequencyChoice?: (word: WordEntry, mode: 'more' | 'less' | 'learned', selected: string[]) => void }) {
   const [filter, setFilter] = useState('All');
   const [selectedKey, setSelectedKey] = useState<string | null>(initialSelectedKey);
   const [statusFilter, setStatusFilter] = useState<'learned' | 'progress' | 'future'>('progress');
+  const [sheetTarget, setSheetTarget] = useState<{ word: WordEntry; mode: 'more' | 'less' | 'learned' } | null>(null);
   const filters = ['All', 'Verbs', 'Prepositions', 'Weak'];
   const list = wordsForGroup(group);
   const visibleWords = filter === 'All' ? list : list.filter(word => {
@@ -177,13 +179,19 @@ export function WordListScreen({ group, onBack, initialSelectedKey = null, onFre
             </View>;
           })}
           <View style={styles.wordPanelButtons}>
-            <OutlineButton title="Show more" color={chalk.yellow} icon="plus" onPress={() => onFrequency(word, 'more')} style={styles.wordPanelButton} />
-            <OutlineButton title="Show less" color={chalk.coral} icon="minus" onPress={() => onFrequency(word, 'less')} style={styles.wordPanelButton} />
-            <OutlineButton title="I know it" color={chalk.mint} icon="check" onPress={() => onFrequency(word, 'learned')} style={styles.wordPanelButton} />
+            <OutlineButton title="Show more" color={chalk.yellow} icon="plus" onPress={() => setSheetTarget({ word, mode: 'more' })} style={styles.wordPanelButton} />
+            <OutlineButton title="Show less" color={chalk.coral} icon="minus" onPress={() => setSheetTarget({ word, mode: 'less' })} style={styles.wordPanelButton} />
+            <OutlineButton title="I know it" color={chalk.mint} icon="check" onPress={() => setSheetTarget({ word, mode: 'learned' })} style={styles.wordPanelButton} />
           </View>
         </Animated.View>];
       })}</Animated.View>
     </ScrollView>
+    <BottomSheet visible={sheetTarget != null} onClose={() => setSheetTarget(null)}>
+      {sheetTarget ? <WordFrequencySheetBody key={`${sheetTarget.word.spanish}|${sheetTarget.word.english}|${sheetTarget.mode}`} word={sheetTarget.word} mode={sheetTarget.mode} onClose={() => setSheetTarget(null)} onSave={selected => {
+        if (onFrequencyChoice) onFrequencyChoice(sheetTarget.word, sheetTarget.mode, selected);
+        setSheetTarget(null);
+      }} /> : null}
+    </BottomSheet>
   </>;
 }
 
@@ -216,14 +224,92 @@ export function WordFrequencyScreen({ word, mode, onBack, onSave }: {
     <PageFrame>
       <View style={styles.wordToken}><PaperText style={styles.wordTokenText}>{word.spanish}</PaperText></View>
       <ChalkText style={styles.wordFrequencyHint}>{mode === 'more' ? 'It will come up more often in the exercises you tick.' : mode === 'less' ? 'Where another word can take its place, it will. Where it’s the only word, it stays.' : 'Review your progress, then choose whether to archive this word.'}</ChalkText>
-      {mode === 'learned' ? <View style={styles.learnedStats}><ChalkText style={styles.statBox}>12  times done</ChalkText><ChalkText style={styles.statBox}>9  with no mistakes</ChalkText></View> : null}
+      {mode === 'learned' ? <View style={styles.learnedStatsSingle}><ChalkText numberOfLines={1} style={styles.learnedStatsLine}>12 times done · 9 of 10 with no mistakes</ChalkText><ProgressBar value={90} color={chalk.mint} /></View> : null}
       {items.map((item, index) => <Pressable key={item} onPress={() => setSelected(value => value.includes(item) ? value.filter(entry => entry !== item) : [...value, item])} style={({ pressed }) => [styles.exerciseCheckRow, styles.rowShader, pressed && styles.pressed]}>
-        <View style={styles.checkboxWrap}><ChalkOutline color={selected.includes(item) ? chalk.mint : chalk.muted} radius={6} strokeWidth={2} /><Text style={[styles.checkbox, styles.checkboxText, selected.includes(item) && styles.checkboxChecked]}>{selected.includes(item) ? '✓' : ''}</Text></View><View style={styles.exerciseCheckCopy}><ChalkText style={styles.exerciseCheckTitle}>{item}</ChalkText>{index > 0 ? <ChalkText style={styles.exerciseCheckHint}>{selected.includes(item) ? 'swapped for another word' : 'only word here · stays'}</ChalkText> : null}</View><ChalkFill color="#50585b" style={styles.exerciseCheckRule} />
+        <View style={styles.checkboxWrap}><ChalkOutline color={selected.includes(item) ? chalk.mint : chalk.muted} radius={6} strokeWidth={2} /><Text style={[styles.checkbox, styles.checkboxText, selected.includes(item) && styles.checkboxChecked]}>{selected.includes(item) ? '✓' : ''}</Text></View><View style={styles.exerciseCheckCopy}><ChalkText style={styles.exerciseCheckTitle}>{item}</ChalkText>{index > 0 ? <ChalkText style={styles.exerciseCheckHint}>{selected.includes(item) ? 'will be swapped for another word' : 'only word here · stays'}</ChalkText> : null}</View><ChalkFill color="#50585b" style={styles.exerciseCheckRule} />
       </Pressable>)}
       <View style={styles.frequencySave}><OutlineButton title={mode === 'more' ? 'Add more' : mode === 'less' ? 'Take it out' : 'Yes, I’ve learned it'} subtitle={mode === 'learned' ? 'moves to Learned' : undefined} onPress={() => onSave(selected)} color={mode === 'less' ? chalk.coral : mode === 'learned' ? chalk.mint : chalk.yellow} icon={mode === 'learned' ? 'check' : undefined} /></View>
       {mode === 'learned' ? <OutlineButton title="Not yet" subtitle="keep practising" color={chalk.muted} onPress={onBack} /> : null}
     </PageFrame>
   </>;
+}
+
+function WordFrequencySheetBody({ word, mode, onClose, onSave }: {
+  word: WordEntry; mode: 'more' | 'less' | 'learned'; onClose: () => void; onSave: (selected: string[]) => void;
+}) {
+  const [lessonFilter, setLessonFilter] = useState<'learned' | 'progress'>('progress');
+  const [selected, setSelected] = useState<string[]>(() => {
+    if (mode !== 'learned') return [];
+    const keys: string[] = [];
+    for (const lesson of wordLessons(word, 'progress')) {
+      for (const row of lessonSheetExercises(word, lesson)) {
+        if (row.present && !row.sole) keys.push(`${lesson.id}:${row.exercise.id}`);
+      }
+    }
+    return keys;
+  });
+  const title = mode === 'more' ? 'Show it in more places' : mode === 'less' ? 'Take it out' : 'Do you think you’ve learned it?';
+  const sheetLessons = mode === 'more' ? wordLessons(word, lessonFilter) : wordLessons(word, 'progress');
+  const toggle = (key: string) => setSelected(value => value.includes(key) ? value.filter(entry => entry !== key) : [...value, key]);
+  const visibleKeys = sheetLessons.flatMap(lesson => lessonSheetExercises(word, lesson).filter(row => (mode === 'more' ? !row.present : row.present) && (mode === 'more' || !row.sole)).map(row => `${lesson.id}:${row.exercise.id}`));
+  const allSelected = visibleKeys.length > 0 && visibleKeys.every(key => selected.includes(key));
+  const toggleAll = () => setSelected(current => allSelected ? current.filter(key => !visibleKeys.includes(key)) : [...new Set([...current, ...visibleKeys])]);
+  return <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetBody}>
+    <ChalkText numberOfLines={2} style={styles.sheetTitle}>{title}</ChalkText>
+    <ChalkText numberOfLines={1} style={styles.sheetSubtitle}>{word.spanish} · {word.english}</ChalkText>
+    <View style={styles.wordToken}><PaperText style={styles.wordTokenText}>{word.spanish}</PaperText></View>
+    <ChalkText style={styles.wordFrequencyHint}>{mode === 'more' ? 'It will come up more often in the exercises you tick.' : mode === 'less' ? 'Where another word can take its place, it will. Where it’s the only word, it stays.' : 'Review your progress, then choose whether to archive this word.'}</ChalkText>
+    {mode === 'learned' ? <View style={styles.learnedStatsSingle}><ChalkText numberOfLines={1} style={styles.learnedStatsLine}>12 times done · 9 of 10 with no mistakes</ChalkText><ProgressBar value={90} color={chalk.mint} /></View> : null}
+    {mode === 'more' ? <View style={styles.liveFilters}>
+      {(['learned', 'progress'] as const).map(status => (
+        <Pressable key={status} onPress={() => setLessonFilter(status)} style={({ pressed }) => [styles.filterChip, styles.liveFilterChip, styles.shaderOutline, lessonFilter === status && styles.filterActive, pressed && styles.pressed]}>
+          <ChalkOutline color={lessonFilter === status ? chalk.yellow : chalk.line} radius={20} strokeWidth={1.5} />
+          <ChalkText style={[styles.filterText, lessonFilter === status && styles.filterTextActive]}>{status === 'learned' ? 'Learned' : 'In progress'}</ChalkText>
+        </Pressable>
+      ))}
+    </View> : null}
+    {visibleKeys.length > 0 ? <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: allSelected }} onPress={toggleAll} style={({ pressed }) => [styles.exerciseCheckRow, styles.rowShader, pressed && styles.pressed]}>
+      <View style={styles.checkboxWrap}><ChalkOutline color={allSelected ? chalk.mint : chalk.muted} radius={6} strokeWidth={2} /><Text style={[styles.checkbox, styles.checkboxText, allSelected && styles.checkboxChecked]}>{allSelected ? '✓' : ''}</Text></View>
+      <View style={styles.exerciseCheckCopy}><ChalkText style={styles.exerciseCheckTitle}>{allSelected ? 'Unselect all' : 'Select all'}</ChalkText></View>
+      <ChalkFill color="#50585b" style={styles.exerciseCheckRule} />
+    </Pressable> : null}
+    {sheetLessons.map(lesson => {
+      const rows = lessonSheetExercises(word, lesson).filter(row => mode === 'more' ? !row.present : row.present);
+      if (rows.length === 0) return null;
+      return <View key={lesson.id} style={styles.sheetLessonBlock}>
+        <View style={styles.liveLessonRow}>
+          <Image source={lessonStickerSource(lesson)} resizeMode="contain" style={styles.liveLessonSticker} />
+          <ChalkText numberOfLines={1} style={styles.liveLessonTitle}>{lesson.title}</ChalkText>
+        </View>
+        {rows.map(row => {
+          const key = `${lesson.id}:${row.exercise.id}`;
+          const isSelected = selected.includes(key);
+          const disabled = mode !== 'more' && row.sole;
+          return <Pressable key={key} disabled={disabled} accessibilityState={{ checked: isSelected, disabled }} onPress={() => toggle(key)} style={({ pressed }) => [styles.exerciseCheckRow, styles.rowShader, disabled && styles.exerciseCheckDisabled, !disabled && pressed && styles.pressed]}>
+            <View style={styles.checkboxWrap}><ChalkOutline color={disabled ? chalk.muted : isSelected ? chalk.mint : chalk.muted} radius={6} strokeWidth={2} /><Text style={[styles.checkbox, styles.checkboxText, isSelected && !disabled && styles.checkboxChecked]}>{isSelected && !disabled ? '✓' : ''}</Text></View>
+            <View style={styles.exerciseCheckCopy}>
+              <ChalkText style={[styles.exerciseCheckTitle, disabled && styles.exerciseCheckTitleDisabled]}>{row.exercise.title}</ChalkText>
+              <ChalkText style={styles.exerciseCheckHint}>{mode === 'more' ? 'not in this exercise yet' : row.sole ? 'only word here · stays' : `will be swapped for ${row.swap}`}</ChalkText>
+            </View>
+            <ChalkFill color="#50585b" style={styles.exerciseCheckRule} />
+          </Pressable>;
+        })}
+      </View>;
+    })}
+    <View style={styles.frequencySave}><OutlineButton title={mode === 'more' ? 'Add more' : mode === 'less' ? 'Take it out' : 'Yes, I’ve learned it'} subtitle={mode === 'learned' ? 'moves to Learned' : undefined} onPress={() => onSave(selected)} color={mode === 'less' ? chalk.coral : mode === 'learned' ? chalk.mint : chalk.yellow} icon={mode === 'learned' ? 'check' : undefined} /></View>
+    {mode === 'learned' ? <OutlineButton title="Not yet" subtitle="keep practising" color={chalk.muted} onPress={onClose} /> : null}
+  </ScrollView>;
+}
+
+function lessonSheetExercises(word: WordEntry, lesson: Lesson): { exercise: (typeof exercises)[number]; present: boolean; sole: boolean; swap: string }[] {
+  return exercises.slice(0, 4).map(exercise => {
+    const hash = [...`${word.spanish}|${lesson.id}|${exercise.id}`].reduce((total, character) => total + character.charCodeAt(0), 0);
+    const present = hash % 3 !== 0;
+    const sole = present && hash % 5 === 0;
+    const fallback = baseWords[hash % baseWords.length]?.spanish ?? 'otro';
+    const swap = fallback === word.spanish ? baseWords[(hash + 1) % baseWords.length]?.spanish ?? 'otro' : fallback;
+    return { exercise, present, sole, swap };
+  });
 }
 
 function WordChip({ word, count, onPress, selected = false, onLayout }: { word: WordEntry; count: number; onPress: () => void; selected?: boolean; onLayout?: (event: LayoutChangeEvent) => void }) {
@@ -345,4 +431,12 @@ const styles = StyleSheet.create({
   wordPanelButtons: { flexDirection: 'row', gap: 8, alignItems: 'stretch' },
   wordPanelButton: { flex: 1 },
   pressed: { opacity: 0.6 },
+  sheetBody: { paddingBottom: 8 },
+  sheetTitle: { color: chalk.yellow, fontSize: 22, fontWeight: '800', fontStyle: 'italic', textAlign: 'center' },
+  sheetSubtitle: { color: chalk.yellow, fontSize: 13, marginTop: 2, marginBottom: 10, textAlign: 'center' },
+  sheetLessonBlock: { marginTop: 10 },
+  exerciseCheckDisabled: { opacity: 0.45 },
+  exerciseCheckTitleDisabled: { color: chalk.muted },
+  learnedStatsSingle: { marginBottom: 12 },
+  learnedStatsLine: { color: chalk.paper, fontSize: 15, fontStyle: 'italic' },
 });
