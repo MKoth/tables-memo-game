@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { createContext, memo, useContext, useEffect, useMemo, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { Canvas, matchFont, Text as SkiaText } from '@shopify/react-native-skia';
 import { Platform, StyleSheet, Text as NativeText, View, type TextProps, type TextStyle } from 'react-native';
 import { ChalkFontContext } from './ChalkFontProvider';
@@ -45,7 +45,7 @@ function resolveWeight(weight: TextStyle['fontWeight'], font: PaperFont): SkiaFo
   return namedWeights[weight] ?? weight as SkiaFontWeight;
 }
 
-export function PaperText({ children, style, onTextLayout, onSkiaMeasure, font = paperFonts.shortNote, inkColor, ...props }: PaperTextProps) {
+export const PaperText = memo(function PaperTextInner({ children, style, onTextLayout, onSkiaMeasure, font = paperFonts.shortNote, inkColor, ...props }: PaperTextProps) {
   const [lines, setLines] = useState<TextLine[]>([]);
   const [measuredText, setMeasuredText] = useState('');
   const paperInk = useContext(PaperInkContext);
@@ -117,7 +117,7 @@ export function PaperText({ children, style, onTextLayout, onSkiaMeasure, font =
       })}
     </Canvas> : null}
   </View>;
-}
+});
 
 const styles = StyleSheet.create({
   wrapper: { position: 'relative' },

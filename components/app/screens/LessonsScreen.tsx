@@ -1,8 +1,7 @@
-import { Fragment, memo, useContext, useRef, useState, type PropsWithChildren, type RefObject } from 'react';
+import { Fragment, memo, useRef, useState, type PropsWithChildren, type RefObject } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 import { AssetGate, ChalkImage, ChalkImageBackground } from '../ui/AssetGate';
-import { AssetGateVisibilityContext } from '../ui/AssetGateContext';
 import { chalkCatAssets } from '../ui/assets';
 import { BackHeading, CheckRow, OutlineButton, PageFrame, PageHeading, ProgressBar } from '../ui/ChalkUI';
 import { BottomSheet } from '../ui/BottomSheet';
@@ -15,13 +14,10 @@ import { pickPaperInkColor } from '../ui/paperTheme';
 import { chalk } from '../ui/theme';
 import { FabricPocket, getFabricPocketBackHeight } from '../ui/pockets/FabricPocket';
 import { exercises, Lesson, LessonState } from '../model';
-import { useRevealFade } from '../ui/useRevealFade';
 
 type LessonsScreenProps = {
   lessonItems: Lesson[];
-  revealKey?: number;
   onSectionDetails: (state: LessonState) => void;
-  onLessonMenu: (lesson: Lesson) => void;
   onContinue: () => void;
 };
 
@@ -62,10 +58,8 @@ function PartSticker({ source, pinSource, style, children }: PropsWithChildren<{
   const pinSize = Math.min(21, width * 0.075);
   const pinLeft = (width - pinSize) / 2;
 
-  return <Animated.View
+  return <View
     style={style}
-    entering={FadeIn.duration(280)}
-    exiting={FadeOut.duration(160)}
     onLayout={event => {
       const nextWidth = event.nativeEvent.layout.width;
       setWidth(current => current === nextWidth ? current : nextWidth);
@@ -73,11 +67,11 @@ function PartSticker({ source, pinSource, style, children }: PropsWithChildren<{
     <ChalkImageBackground source={source} resizeMode="stretch" style={styles.partPaper}>
       {children}
     </ChalkImageBackground>
-    {pinSize > 0 ? <Animated.View pointerEvents="none" style={[styles.pinOverlay, { width: pinSize, height: pinSize, left: pinLeft, top: -pinSize * 0.15 }]} entering={FadeIn.duration(200)} exiting={FadeOut.duration(100)}>
+    {pinSize > 0 ? <View pointerEvents="none" style={[styles.pinOverlay, { width: pinSize, height: pinSize, left: pinLeft, top: -pinSize * 0.15 }]}>
       <ChalkImage source={pinSource} resizeMode="contain" tintColor="#000000" style={[styles.partPinShadow, { width: pinSize, height: pinSize }]} />
       <ChalkImage source={pinSource} resizeMode="contain" style={{ width: pinSize, height: pinSize }} />
-    </Animated.View> : null}
-  </Animated.View>;
+    </View> : null}
+  </View>;
 }
 
 const ExerciseDuePill = memo(function ExerciseDuePillInner({ label, seed }: { label: string; seed: string }) {
@@ -94,27 +88,18 @@ const ExerciseName = memo(function ExerciseNameInner({ title }: { title: string 
   return <PaperText numberOfLines={1} style={styles.exerciseTitle}>{title}</PaperText>;
 });
 
-function RevealFadeView({ children, visible, trigger, delay = 0, duration = 220, style, pointerEvents }: PropsWithChildren<{
-  visible: boolean;
-  trigger: number;
-  delay?: number;
-  duration?: number;
+function RevealFadeView({ children, style, pointerEvents }: PropsWithChildren<{
   style?: StyleProp<ViewStyle>;
   pointerEvents?: 'auto' | 'none' | 'box-none' | 'box-only';
 }>) {
-  const animatedStyle = useRevealFade(visible, trigger, delay, duration);
-  return <Animated.View pointerEvents={pointerEvents} style={[style, animatedStyle]}>{children}</Animated.View>;
+  return <View pointerEvents={pointerEvents} style={style}>{children}</View>;
 }
 
 function FadingLessonSticker({ source, style }: { source: number; style: StyleProp<ViewStyle> }) {
-  const [loaded, setLoaded] = useState(false);
-  const animatedStyle = useRevealFade(loaded, 0, 0, 180);
-  return <Animated.View style={[style, animatedStyle]}>
-    <ChalkImage source={source} resizeMode="contain" style={styles.detailLessonSticker} onLoadEnd={() => setLoaded(true)} />
-  </Animated.View>;
+  return <View style={style}><ChalkImage source={source} resizeMode="contain" style={styles.detailLessonSticker} /></View>;
 }
 
-export function LessonsScreen({ lessonItems, revealKey = 0, onSectionDetails, onLessonMenu, onContinue }: LessonsScreenProps) {
+export function LessonsScreen({ lessonItems, onSectionDetails, onContinue }: LessonsScreenProps) {
   const { height, width } = useWindowDimensions();
   const compact = height < 750;
   const pocketTileScale = compact ? 0.28 : 0.34;
@@ -126,53 +111,47 @@ export function LessonsScreen({ lessonItems, revealKey = 0, onSectionDetails, on
   const pocketStickerHeight = stickerHeight * 1.8;
   return <View style={styles.homeScreen}>
     <PageHeading title="Lessons" compact />
-    {sections.map((section, sectionIndex) => <View key={section.state} style={[styles.section, section.state === 'progress' && styles.progressSection, compact && styles.compactSection]}>
+    {sections.map(section => <View key={section.state} style={[styles.section, section.state === 'progress' && styles.progressSection, compact && styles.compactSection]}>
       <View style={[styles.sectionHeading, styles.sectionHeadingWide, compact && styles.sectionHeadingCompact]}>
         <View style={[styles.sectionIcon, styles.sectionIconLarge]}><ChalkIcon name={section.icon} size={34} color={section.state === 'learned' ? chalk.mint : section.state === 'progress' ? chalk.yellow : chalk.muted} /></View>
         <ChalkText numberOfLines={1} style={[styles.sectionTitle, styles.sectionTitleLarge]}>{section.title} ({lessonStickerGroups[section.state].length})</ChalkText>
         <Pressable onPress={() => onSectionDetails(section.state)} style={({ pressed }) => [styles.detailsPill, styles.detailsPillLarge, styles.shaderOutline, pressed && styles.pressed]}><ChalkOutline color={chalk.line} radius={18} strokeWidth={2} /><View style={styles.detailsContent}><ChalkText style={styles.detailsTextLarge}>More details</ChalkText><ChalkIcon name="info" size={16} color={chalk.muted} /></View></Pressable>
       </View>
-      <AssetGate key={`lessons-section-${section.state}-${revealKey}`} cacheKey={`lessons-section-${section.state}-${revealKey}`} fill={section.state === 'progress'} maskContent>
+      <AssetGate key={`lessons-section-${section.state}`} cacheKey={`lessons-section-${section.state}`} fill={section.state === 'progress'} maskContent>
         {section.state === 'progress'
-          ? <InProgressShelf revealKey={revealKey} revealDelay={sectionIndex * 80} lessonItems={lessonItems} onLessonMenu={onLessonMenu} onSectionDetails={onSectionDetails} onContinue={onContinue} stickerHeight={stickerHeight} compact={compact} />
-          : <PocketSection revealKey={revealKey} revealDelay={sectionIndex * 80} state={section.state} lessonItems={lessonItems} onLessonMenu={onLessonMenu} onSectionDetails={onSectionDetails} tileScale={pocketTileScale} stickerHeight={pocketStickerHeight} />}
+          ? <InProgressShelf lessonItems={lessonItems} onContinue={onContinue} stickerHeight={stickerHeight} compact={compact} />
+          : <PocketSection state={section.state} tileScale={pocketTileScale} stickerHeight={pocketStickerHeight} />}
       </AssetGate>
     </View>)}
   </View>;
 }
 
-function PocketSection({ state, lessonItems, onLessonMenu, onSectionDetails, tileScale, stickerHeight, revealKey, revealDelay }: { state: Exclude<LessonState, 'progress'>; lessonItems: Lesson[]; onLessonMenu: (lesson: Lesson) => void; onSectionDetails: (state: LessonState) => void; tileScale: number; stickerHeight: number; revealKey: number; revealDelay: number }) {
-  const assetsVisible = useContext(AssetGateVisibilityContext);
+function PocketSection({ state, tileScale, stickerHeight }: { state: Exclude<LessonState, 'progress'>; tileScale: number; stickerHeight: number }) {
   const { width: screenWidth } = useWindowDimensions();
   const stickers = lessonStickerGroups[state];
-  const matchingLessons = lessonItems.filter(lesson => lesson.state === state);
   const pocketWidth = screenWidth - 40;
   const horizontalPadding = pocketWidth * 0.1;
   const usableWidth = pocketWidth - horizontalPadding * 2;
   const stickerSize = Math.min(stickerHeight, usableWidth / (stickers.length * 0.5));
   const stickerAngles = [-9, 7, -4, 11, -7, 5, -12, 8, -3, 10, -6, 4];
-  return <RevealFadeView visible={assetsVisible} trigger={revealKey} delay={revealDelay} duration={260}>
+  return <RevealFadeView>
     <FabricPocket variation={state === 'learned' ? 'green' : 'yellow'} width={screenWidth - 40} tileScale={tileScale}>
     <View style={[styles.pocketStickers, { width: pocketWidth, height: stickerSize * 1.4 }]}>{stickers.map((source, index) => {
-      const lesson = matchingLessons[index];
       const left = horizontalPadding + index * ((usableWidth - stickerSize) / Math.max(stickers.length - 1, 1));
-      return <RevealFadeView key={index} visible={assetsVisible} trigger={revealKey} delay={revealDelay + 120} style={[styles.pocketSticker, { left, top: (0.35 + [0, 0.12, 0.04, 0.16][index % 4]) * stickerSize * 1.4, width: stickerSize, height: stickerSize, transform: [{ rotate: `${stickerAngles[index % stickerAngles.length]}deg` }], zIndex: index }]}>
-        <Pressable onPress={() => lesson ? onLessonMenu(lesson) : onSectionDetails(state)} style={({ pressed }) => [StyleSheet.absoluteFill, pressed && styles.pressed]}>
-          <ChalkImage source={source} resizeMode="contain" style={{ width: stickerSize, height: stickerSize }} />
-        </Pressable>
+      return <RevealFadeView key={index} pointerEvents="none" style={[styles.pocketSticker, { left, top: (0.35 + [0, 0.12, 0.04, 0.16][index % 4]) * stickerSize * 1.4, width: stickerSize, height: stickerSize, transform: [{ rotate: `${stickerAngles[index % stickerAngles.length]}deg` }], zIndex: index }]}>
+        <ChalkImage source={source} resizeMode="contain" style={{ width: stickerSize, height: stickerSize }} />
       </RevealFadeView>;
     })}</View>
     </FabricPocket>
   </RevealFadeView>;
 }
 
-function InProgressShelf({ lessonItems, onLessonMenu, onSectionDetails, onContinue, stickerHeight, compact, revealKey, revealDelay }: { lessonItems: Lesson[]; onLessonMenu: (lesson: Lesson) => void; onSectionDetails: (state: LessonState) => void; onContinue: () => void; stickerHeight: number; compact: boolean; revealKey: number; revealDelay: number }) {
-  const assetsVisible = useContext(AssetGateVisibilityContext);
+function InProgressShelf({ lessonItems, onContinue, stickerHeight, compact }: { lessonItems: Lesson[]; onContinue: () => void; stickerHeight: number; compact: boolean }) {
   const { width: screenWidth } = useWindowDimensions();
   const progressLessons = lessonItems.filter(lesson => lesson.state === 'progress');
   const stickers = lessonStickerGroups.progress;
   const stickerAngles = [-8, 6, -4, 10, -7, 4, -11, 7];
-  const [stickerDrops] = useState(() => stickers.map(() => Math.random() * 0.15));
+  const stickerDrops = stickers.map((_, index) => ((index * 7) % 12) / 100);
   const stickerSize = Math.min(stickerHeight, (screenWidth - 40) / (stickers.length * 0.5));
   const cardWidth = stickerSize * 0.48;
   const cardHeight = stickerSize * 0.58;
@@ -190,18 +169,18 @@ function InProgressShelf({ lessonItems, onLessonMenu, onSectionDetails, onContin
       const lesson = progressLessons[index];
       const left = index * ((screenWidth - 40 - cardWidth) / (stickers.length - 1));
       const top = stickerTop + paperHeight * stickerDrops[index];
-      return <RevealFadeView key={index} visible={assetsVisible} trigger={revealKey} delay={revealDelay} duration={240} style={[styles.lessonSticker, { left, top, width: cardWidth, height: cardHeight, transform: [{ rotate: `${stickerAngles[index]}deg` }] }]}>
-        <Pressable onPress={() => lesson ? onLessonMenu(lesson) : onSectionDetails('progress')} style={({ pressed }) => [StyleSheet.absoluteFill, pressed && styles.pressed]}>
+      return <RevealFadeView key={index} pointerEvents="none" style={[styles.lessonSticker, { left, top, width: cardWidth, height: cardHeight, transform: [{ rotate: `${stickerAngles[index]}deg` }] }]}>
+        <View style={StyleSheet.absoluteFill}>
         <ChalkImage source={chalkCatAssets.paperStickers[index % chalkCatAssets.paperStickers.length]} resizeMode="stretch" tintColor="#000000" style={[styles.lessonPaperShadow, { left: (cardWidth - paperWidth) / 2 - 3, top: (cardHeight - paperHeight) / 2 + 4, width: paperWidth, height: paperHeight }]} />
         <ChalkImage source={chalkCatAssets.paperStickers[index % chalkCatAssets.paperStickers.length]} resizeMode="stretch" style={[styles.lessonPaperBackground, { left: (cardWidth - paperWidth) / 2, top: (cardHeight - paperHeight) / 2, width: paperWidth, height: paperHeight }]} />
-        <RevealFadeView pointerEvents="none" key={`top-${index}`} visible={assetsVisible} trigger={revealKey} delay={revealDelay + 120} style={StyleSheet.absoluteFill}>
+        <RevealFadeView pointerEvents="none" key={`top-${index}`} style={StyleSheet.absoluteFill}>
           <ChalkImage source={source} resizeMode="contain" style={{ position: 'absolute', top: paperTop + paperHeight * 0.23, left: '50%', width: lessonImageSize, height: lessonImageSize, transform: [{ translateX: -lessonImageSize / 2 }] }} />
           <PaperText numberOfLines={2} style={[styles.lessonStickerTitle, { left: (cardWidth - titleWidth) / 2, right: (cardWidth - titleWidth) / 2, bottom: paperTop + paperHeight * 0.1 }]}>{lesson?.title ?? 'More practice'}</PaperText>
         </RevealFadeView>
-        </Pressable>
+        </View>
       </RevealFadeView>;
     })}
-      <RevealFadeView key="pins" visible={assetsVisible} trigger={revealKey} delay={revealDelay + 140} duration={180} pointerEvents="none" style={styles.lessonPinsLayer}>{stickers.map((_, index) => {
+      <RevealFadeView key="pins" pointerEvents="none" style={styles.lessonPinsLayer}>{stickers.map((_, index) => {
         const left = index * ((screenWidth - 40 - cardWidth) / (stickers.length - 1)) + (cardWidth - pinSize) / 2;
         const top = stickerTop + paperTop + paperHeight * stickerDrops[index];
         const pin = chalkCatAssets.pins[index % chalkCatAssets.pins.length];
@@ -307,7 +286,7 @@ export function SectionDetailsScreen({ state, lessonItems, frequencyChoices, onB
         const lessonSticker = lessonStickerGroups[state][lessonIndex % lessonStickerGroups[state].length];
         const chalkColor = lessonColorSets[lesson.id].main;
         const outlineColor = washChalkColor(chalkColor, 0.4);
-        return <Animated.View key={lesson.id} entering={FadeIn.duration(220).delay(Math.min(lessonIndex, 6) * 55)} layout={LinearTransition} style={styles.detailLesson} onLayout={event => {
+        return <Animated.View key={lesson.id} layout={LinearTransition} style={styles.detailLesson} onLayout={event => {
           const top = event.nativeEvent.layout.y;
           lessonTops.current[lesson.id] = top;
           if (pendingScrollRef.current === lesson.id) {

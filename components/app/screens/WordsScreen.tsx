@@ -16,7 +16,6 @@ import { exercises, lessons, type Lesson, type LessonState } from '../model';
 import { lessonStickerGroups } from './LessonsScreen';
 import { HandDrawnStroke } from '../ui/strokes/HandDrawnStroke';
 import { chalk } from '../ui/theme';
-import { useRevealFade } from '../ui/useRevealFade';
 
 export type WordGroup = 'learned' | 'progress' | 'ahead';
 
@@ -43,7 +42,7 @@ const wordGroups: { key: WordGroup; title: string; count: string; color: string;
   { key: 'ahead', title: 'Words ahead', count: '1,674', color: 'transparent', icon: 'clock' },
 ];
 
-export function WordsScreen({ onGroup, revealKey = 0 }: { onGroup: (group: WordGroup, word?: WordEntry) => void; revealKey?: number }) {
+export function WordsScreen({ onGroup }: { onGroup: (group: WordGroup, word?: WordEntry) => void }) {
   const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
   const [headingHeight, setHeadingHeight] = useState(0);
   const [sectionHeadingHeight, setSectionHeadingHeight] = useState(0);
@@ -70,7 +69,7 @@ export function WordsScreen({ onGroup, revealKey = 0 }: { onGroup: (group: WordG
         const height = event.nativeEvent.layout.height;
         setSectionHeadingHeight(current => current === height ? current : height);
       }} style={styles.groupHeading}><View style={styles.groupIcon}><ChalkIcon name={group.icon} size={34} color={groupIndex === 0 ? chalk.mint : groupIndex === 1 ? chalk.yellow : chalk.muted} /></View><ChalkText numberOfLines={1} style={styles.groupTitle}>{group.count} {group.title.toLowerCase().replace('words ', 'words ')}</ChalkText></View>
-      <View style={[styles.wordCloud, styles.wordCloudShader]}><HandDrawnStroke color="#586064" strokeWidth={1} shape="line" styleType="chalkClean" style={styles.wordCloudRule} seed="word-cloud-separator" />{overviewWordsByGroup[groupIndex].map((word, index) => <WordChip key={`${word.spanish}-${index}`} word={word} count={(index * 7 + 4) % 20 + 1} enterDelay={groupIndex * 40 + Math.min(index, 4) * 18} revealKey={revealKey} onPress={() => onGroup(group.key, word)} />)}<Pressable onPress={() => onGroup(group.key)} style={({ pressed }) => [styles.moreEllipsis, styles.shaderOutline, pressed && styles.pressed]}><ChalkOutline color={chalk.yellow} radius={16} strokeWidth={2} styleType="chalkSketch" seed={`more-${group.key}`} /><ChalkText style={styles.moreEllipsisText}>…</ChalkText></Pressable></View>
+      <View style={[styles.wordCloud, styles.wordCloudShader]}><HandDrawnStroke color="#586064" strokeWidth={1} shape="line" styleType="chalkClean" style={styles.wordCloudRule} seed="word-cloud-separator" />{overviewWordsByGroup[groupIndex].map((word, index) => <WordChip key={`${word.spanish}-${index}`} word={word} count={(index * 7 + 4) % 20 + 1} onPress={() => onGroup(group.key, word)} />)}<Pressable onPress={() => onGroup(group.key)} style={({ pressed }) => [styles.moreEllipsis, styles.shaderOutline, pressed && styles.pressed]}><ChalkOutline color={chalk.yellow} radius={16} strokeWidth={2} styleType="chalkSketch" seed={`more-${group.key}`} /><ChalkText style={styles.moreEllipsisText}>…</ChalkText></Pressable></View>
     </View>)}
   </View>;
 }
@@ -138,7 +137,7 @@ export function WordListScreen({ group, onBack, initialSelectedKey = null, onFre
     <ScrollView ref={scrollRef} contentContainerStyle={styles.listPage} showsVerticalScrollIndicator={false}>
       <Animated.View style={[styles.wordCloud, styles.wordCloudShader]} layout={LinearTransition.duration(300)}><HandDrawnStroke color="#586064" strokeWidth={1} shape="line" styleType="chalkClean" style={styles.wordCloudRule} seed="word-list-separator" />{visibleWords.flatMap((word, index) => {
         const key = wordKey(word);
-        const chip = <WordChip key={`${word.spanish}-${index}`} word={word} count={(index * 7 + 4) % 20 + 1} selected={selectedKey === key} enterDelay={Math.min(index, 4) * 18} onPress={() => handleSelect(word)} onLayout={handleChipLayout(key)} />;
+        const chip = <WordChip key={`${word.spanish}-${index}`} word={word} count={(index * 7 + 4) % 20 + 1} selected={selectedKey === key} onPress={() => handleSelect(word)} onLayout={handleChipLayout(key)} />;
         if (selectedKey !== key) return [chip];
         const count = (index * 7 + 4) % 20 + 1;
         const meta = wordMeta(word);
@@ -321,19 +320,18 @@ function lessonSheetExercises(word: WordEntry, lesson: Lesson): { exercise: (typ
   });
 }
 
-function WordChip({ word, count, onPress, selected = false, enterDelay = 0, revealKey = 0, onLayout }: { word: WordEntry; count: number; onPress: () => void; selected?: boolean; enterDelay?: number; revealKey?: number; onLayout?: (event: LayoutChangeEvent) => void }) {
+function WordChip({ word, count, onPress, selected = false, onLayout }: { word: WordEntry; count: number; onPress: () => void; selected?: boolean; onLayout?: (event: LayoutChangeEvent) => void }) {
   const wordHash = word.spanish.split('').reduce((total, character) => total + character.charCodeAt(0), 0);
   const stickerIndex = wordHash % chalkCatAssets.paperStickers.length;
   const width = getWordChipWidth(word.spanish);
-  const fadeStyle = useRevealFade(true, revealKey, enterDelay, 160);
-  return <Animated.View onLayout={onLayout} style={[styles.wordChipEntrance, { width, height: 50 }, fadeStyle]}>
+  return <View onLayout={onLayout} style={[styles.wordChipEntrance, { width, height: 50 }]}>
     <Pressable onPress={onPress} style={({ pressed }) => [styles.wordChip, { width }, pressed && styles.pressed]}>
     <ChalkImage source={chalkCatAssets.paperStickers[stickerIndex]} resizeMode="stretch" style={styles.wordNoteImage} />
     {selected ? <View pointerEvents="none" style={styles.wordSelectedOutline}><ChalkOutline color={chalk.yellow} radius={16} strokeWidth={2} styleType="chalkSketch" seed={`word-${word.spanish}`} /></View> : null}
     <View style={styles.wordChipContent}><PaperText numberOfLines={1} style={styles.wordChipText}>{word.spanish}</PaperText></View>
     <PaperText font={paperFonts.readable} inkColor={paperInkColors[wordHash % paperInkColors.length]} style={styles.wordCount}>{count}</PaperText>
     </Pressable>
-  </Animated.View>;
+  </View>;
 }
 
 function wordMeta(word: WordEntry): { part: string; set: string } {

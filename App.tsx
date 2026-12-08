@@ -15,7 +15,7 @@ import { OfflineScreen } from './components/app/screens/OfflineScreen';
 import { Lesson, LessonState, lessons } from './components/app/model';
 import { chalk } from './components/app/ui/theme';
 import { AssetGate } from './components/app/ui/AssetGate';
-import { BlackboardBackground } from './components/app/ui/BlackboardBackground';
+import { BlackboardBackdrop, BlackboardBackground } from './components/app/ui/BlackboardBackground';
 import { ChalkOutline } from './components/app/ui/ChalkOutline';
 import { ChalkText } from './components/app/ui/ChalkText';
 import { ChalkFontProvider } from './components/app/ui/ChalkFontProvider';
@@ -41,23 +41,18 @@ export default function App() {
   const [visitedTabs, setVisitedTabs] = useState<Tab[]>(['Lessons']);
   const [closingWordList, setClosingWordList] = useState(false);
   const [closingLessonOverlay, setClosingLessonOverlay] = useState(false);
-  const [lessonsRevealKey, setLessonsRevealKey] = useState(0);
-  const [wordsRevealKey, setWordsRevealKey] = useState(0);
   const closingLessonOverlayRef = useRef(false);
   const showTab = (next: Tab) => {
-    if (next === 'Lessons' && tab !== 'Lessons') setLessonsRevealKey(key => key + 1);
     setVisitedTabs(current => current.includes(next) ? current : [...current, next]);
     setTab(next); setSectionState(null); setSelectedLesson(null); setWordListGroup(null); setClosingWordList(false); setClosingLessonOverlay(false);
     closingLessonOverlayRef.current = false;
   };
-  const returnToLessons = () => setLessonsRevealKey(key => key + 1);
   const finishLessonOverlayExit = () => {
     if (!closingLessonOverlayRef.current) return;
     setSelectedLesson(null);
     setSectionState(null);
     closingLessonOverlayRef.current = false;
     setClosingLessonOverlay(false);
-    setLessonsRevealKey(key => key + 1);
   };
   const closeLessonOverlay = () => {
     closingLessonOverlayRef.current = true;
@@ -66,7 +61,6 @@ export default function App() {
   const finishWordListExit = () => {
     setWordListGroup(null);
     setClosingWordList(false);
-    setWordsRevealKey(key => key + 1);
   };
 
   const clearLessonDetail = closeLessonOverlay;
@@ -87,19 +81,11 @@ export default function App() {
   };
 
   if (activeExercise) return <RootProviders><ExerciseScreen exerciseKey={activeExercise} onBack={endExercise} /></RootProviders>;
-  if (sessionEnd) return <RootProviders><SessionEndScreen variant={sessionEnd} onContinue={() => { setSessionEnd(null); setTab('Lessons'); setSectionState(null); returnToLessons(); }} /></RootProviders>;
-  if (sessionEndPicker) return <RootProviders><FullScreen><SessionEndPickerScreen onBack={() => setSessionEndPicker(false)} onSelect={variant => { setSessionEndPicker(false); setSessionEnd(variant); }} /></FullScreen></RootProviders>;
-  if (exercisePicker) return <RootProviders><FullScreen><ExercisePickerScreen onBack={() => { setExercisePicker(false); returnToLessons(); }} onSelectExercise={setActiveExercise} onSessionPreviews={() => setSessionEndPicker(true)} /></FullScreen></RootProviders>;
-  if (frequencyScope) return <RootProviders><FullScreen><FrequencyScopeScreen lesson={frequencyScope.lesson} mode={frequencyScope.mode} onBack={() => { setFrequencyScope(null); returnToLessons(); }} onSave={() => {
-    setFrequencyChoices(current => ({ ...current, [frequencyScope.lesson.id]: frequencyScope.mode === 'more' ? 1 : 3 }));
-    setFrequencyScope(null);
-    returnToLessons();
-  }} /></FullScreen></RootProviders>;
   return <RootProviders><DashboardShell tab={tab} onTab={showTab}>
     {visitedTabs.includes('Lessons') ? <View pointerEvents={tab === 'Lessons' ? 'auto' : 'none'} style={[styles.tabLayer, tab === 'Lessons' && styles.tabVisible]}>
       <View style={styles.tabFill}>
         <View pointerEvents={selectedLesson || sectionState ? 'none' : 'auto'} style={[styles.tabFill, (selectedLesson || sectionState) && styles.hiddenUnderlying]}>
-          <LessonsScreen revealKey={lessonsRevealKey} lessonItems={displayLessons} onSectionDetails={state => setSectionState(state)} onLessonMenu={openLessonMenu} onContinue={() => setExercisePicker(true)} />
+          <LessonsScreen lessonItems={displayLessons} onSectionDetails={state => setSectionState(state)} onContinue={() => setExercisePicker(true)} />
         </View>
         {selectedLesson || sectionState ? !closingLessonOverlay ? <Animated.View
           key={selectedLesson ? `lesson-${selectedLesson.id}` : `section-${sectionState}`}
@@ -119,10 +105,10 @@ export default function App() {
       </View>
     </View> : null}
     {visitedTabs.includes('Words') ? <View pointerEvents={tab === 'Words' ? 'auto' : 'none'} style={[styles.tabLayer, tab === 'Words' && styles.tabVisible]}>
-      <AssetGate cacheKey="words" showLoader={false}>
+      <AssetGate cacheKey="words" maskContent>
       <View style={styles.tabFill}>
         <View pointerEvents={wordListGroup ? 'none' : 'auto'} style={[styles.tabFill, wordListGroup && styles.hiddenUnderlying]}>
-          <WordsScreen revealKey={wordsRevealKey} onGroup={(group, word) => setWordListGroup({ group, initialKey: word ? `${word.spanish}|${word.english}` : null })} />
+          <WordsScreen onGroup={(group, word) => setWordListGroup({ group, initialKey: word ? `${word.spanish}|${word.english}` : null })} />
         </View>
         {wordListGroup && !closingWordList ? <Animated.View
           key={`word-list-${wordListGroup.group}-${wordListGroup.initialKey ?? 'all'}`}
@@ -148,6 +134,13 @@ export default function App() {
     {offlineOpen ? <View style={styles.offlineLayer}>
       <AssetGate cacheKey="offline"><OfflineScreen onBack={() => setOfflineOpen(false)} /></AssetGate>
     </View> : null}
+    {exercisePicker && !sessionEndPicker ? <FullScreenOverlay><ExercisePickerScreen onBack={() => setExercisePicker(false)} onSelectExercise={setActiveExercise} onSessionPreviews={() => setSessionEndPicker(true)} /></FullScreenOverlay> : null}
+    {sessionEndPicker ? <FullScreenOverlay><SessionEndPickerScreen onBack={() => setSessionEndPicker(false)} onSelect={variant => { setSessionEndPicker(false); setSessionEnd(variant); }} /></FullScreenOverlay> : null}
+    {frequencyScope ? <FullScreenOverlay><FrequencyScopeScreen lesson={frequencyScope.lesson} mode={frequencyScope.mode} onBack={() => setFrequencyScope(null)} onSave={() => {
+      setFrequencyChoices(current => ({ ...current, [frequencyScope.lesson.id]: frequencyScope.mode === 'more' ? 1 : 3 }));
+      setFrequencyScope(null);
+    }} /></FullScreenOverlay> : null}
+    {sessionEnd ? <FullScreenOverlay><SessionEndScreen variant={sessionEnd} onContinue={() => { setSessionEnd(null); setTab('Lessons'); setSectionState(null); }} /></FullScreenOverlay> : null}
   </DashboardShell></RootProviders>;
 }
 
@@ -169,9 +162,9 @@ function DashboardShell({ children, tab, onTab }: { children: ReactNode; tab: Ta
   </View>;
 }
 
-function FullScreen({ children }: { children: ReactNode }) {
+function FullScreenOverlay({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  return <View style={[styles.fullScreen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>{children}</View>;
+  return <View style={styles.fullOverlay}><BlackboardBackdrop><View style={[styles.fullScreen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>{children}</View></BlackboardBackdrop></View>;
 }
 
 function ExerciseScreen({ exerciseKey, onBack }: { exerciseKey: ExerciseKey; onBack: () => void }) {
@@ -181,5 +174,5 @@ function ExerciseScreen({ exerciseKey, onBack }: { exerciseKey: ExerciseKey; onB
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: 'transparent' }, dashboard: { flex: 1, backgroundColor: 'transparent' }, pageBody: { flex: 1 }, tabViewport: { flex: 1 }, tabLayer: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: 0 }, tabVisible: { opacity: 1, zIndex: 1 }, tabFill: { flex: 1 }, hiddenUnderlying: { opacity: 0 }, pushLayer: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 1000, elevation: 1000 }, offlineLayer: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 100 }, bottomNav: { position: 'relative', minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 8, backgroundColor: 'transparent' }, navTopRule: { position: 'absolute', left: 0, right: 0, top: 0, height: 2 }, navItem: { alignItems: 'center', minWidth: 70 }, navLabel: { color: chalk.muted, fontSize: 19, fontStyle: 'italic', fontWeight: '700' }, navLabelActive: { color: chalk.yellow }, navUnderline: { height: 3, backgroundColor: 'transparent', width: '90%', marginTop: 4 }, fullScreen: { flex: 1, backgroundColor: 'transparent' }, exerciseScreen: { flex: 1, backgroundColor: 'transparent' }, exerciseBack: { position: 'absolute', left: 10, zIndex: 200, width: 38, height: 38, borderRadius: 20, backgroundColor: 'rgba(32,36,38,0.75)', alignItems: 'center', justifyContent: 'center' }, backGlyph: { color: chalk.paper, fontSize: 25 }, pressed: { opacity: 0.6 },
+  root: { flex: 1, backgroundColor: 'transparent' }, dashboard: { flex: 1, backgroundColor: 'transparent' }, pageBody: { flex: 1 }, tabViewport: { flex: 1 }, tabLayer: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: 0 }, tabVisible: { opacity: 1, zIndex: 1 }, tabFill: { flex: 1 }, hiddenUnderlying: { opacity: 0 }, pushLayer: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 1000, elevation: 1000 }, offlineLayer: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 100 }, fullOverlay: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 2000, elevation: 2000 }, bottomNav: { position: 'relative', minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 8, backgroundColor: 'transparent' }, navTopRule: { position: 'absolute', left: 0, right: 0, top: 0, height: 2 }, navItem: { alignItems: 'center', minWidth: 70 }, navLabel: { color: chalk.muted, fontSize: 19, fontStyle: 'italic', fontWeight: '700' }, navLabelActive: { color: chalk.yellow }, navUnderline: { height: 3, backgroundColor: 'transparent', width: '90%', marginTop: 4 }, fullScreen: { flex: 1, backgroundColor: 'transparent' }, exerciseScreen: { flex: 1, backgroundColor: 'transparent' }, exerciseBack: { position: 'absolute', left: 10, zIndex: 200, width: 38, height: 38, borderRadius: 20, backgroundColor: 'rgba(32,36,38,0.75)', alignItems: 'center', justifyContent: 'center' }, backGlyph: { color: chalk.paper, fontSize: 25 }, pressed: { opacity: 0.6 },
 });

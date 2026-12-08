@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState, type ReactNode } from 'react';
+import { memo, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Canvas, matchFont, Shader, Text as SkiaText } from '@shopify/react-native-skia';
 import { Platform, StyleSheet, Text as NativeText, View, type TextProps, type TextStyle } from 'react-native';
 import { chalkColorUniform, chalkEffect } from './materials/chalkShader';
@@ -35,7 +35,7 @@ function renderWeight(weight: TextStyle['fontWeight']): SkiaFontWeight {
   return (namedWeights[weight ?? ''] ?? weight ?? 'normal') as SkiaFontWeight;
 }
 
-export function ChalkText({ children, style, onTextLayout, ...props }: TextProps) {
+export const ChalkText = memo(function ChalkTextInner({ children, style, onTextLayout, ...props }: TextProps) {
   const [lines, setLines] = useState<TextLine[]>([]);
   const [measuredText, setMeasuredText] = useState('');
   const fontManager = useContext(ChalkFontContext);
@@ -89,7 +89,7 @@ export function ChalkText({ children, style, onTextLayout, ...props }: TextProps
       </SkiaText>)}
     </Canvas> : null}
   </View>;
-}
+});
 
 const styles = StyleSheet.create({
   wrapper: { position: 'relative' },

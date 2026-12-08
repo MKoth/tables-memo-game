@@ -1,13 +1,12 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas, Fill, ImageShader } from '@shopify/react-native-skia';
 import { ActivityIndicator, Image, ImageBackground, StyleSheet, View, type ImageBackgroundProps, type ImageProps } from 'react-native';
-import { ChalkFontContext } from './ChalkFontProvider';
 import { getBlackboardTexture, subscribeBlackboardTexture } from './blackboardTexture';
 import { AssetGateContext, AssetGateVisibilityContext, type GateTracker } from './AssetGateContext';
 import { ChalkText } from './ChalkText';
 import { chalk } from './theme';
 
-const QUIESCENCE_TIME = 300;
+const QUIESCENCE_TIME = 0;
 const readyGateKeys = new Set<string>();
 
 export function ChalkImage(props: ImageProps) {
@@ -44,8 +43,6 @@ export function AssetGate({ children, label = 'Loading…', cacheKey, showLoader
   maskContent?: boolean;
   fill?: boolean;
 }) {
-  const fontManager = useContext(ChalkFontContext);
-  const fontReady = useRef(false);
   const textureReady = useRef(getBlackboardTexture() != null);
   const [texture, setTexture] = useState(getBlackboardTexture);
   const [revealed, setRevealed] = useState(() => cacheKey != null && readyGateKeys.has(cacheKey));
@@ -57,11 +54,8 @@ export function AssetGate({ children, label = 'Loading…', cacheKey, showLoader
   const quiescence = useRef<ReturnType<typeof setTimeout> | null>(null);
   const registrationsSettled = useRef(false);
 
-  fontReady.current = fontManager != null;
-
   const tryReveal = useCallback(() => {
     if (revealedRef.current) return;
-    if (!fontReady.current) return;
     if (!textureReady.current) return;
     if (registered.current.size === 0) return;
     if (!registrationsSettled.current) return;
